@@ -717,7 +717,10 @@ describe('the table on the phone', () => {
         );
       }
     }
-  });
+    // A longer limit than the default 5 s. The sleep above is 2.5 s alone, but its timer fires late
+    // while the full suite keeps every core busy, and the test has taken up to 6.7 s. Polling for
+    // the cards instead was tried: under that load they were still in flight after 4 s.
+  }, 20_000);
 
   it("the caller's mini hand gets the lock badge", () => {
     const p = playUntil((events) =>
