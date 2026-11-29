@@ -11,6 +11,7 @@ COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
 COPY packages/games/diwan/package.json packages/games/diwan/
 COPY packages/games/cambio/package.json packages/games/cambio/
+COPY packages/games/timecrew/package.json packages/games/timecrew/
 COPY packages/games/tap-race/package.json packages/games/tap-race/
 RUN pnpm install --frozen-lockfile
 
@@ -29,6 +30,7 @@ COPY --from=build /app/apps/web/package.json apps/web/
 COPY --from=build /app/packages/shared/package.json packages/shared/
 COPY --from=build /app/packages/games/diwan/package.json packages/games/diwan/
 COPY --from=build /app/packages/games/cambio/package.json packages/games/cambio/
+COPY --from=build /app/packages/games/timecrew/package.json packages/games/timecrew/
 COPY --from=build /app/packages/games/tap-race/package.json packages/games/tap-race/
 RUN pnpm install --frozen-lockfile --prod --filter "@partybox/server..." \
   && npm uninstall -g pnpm \

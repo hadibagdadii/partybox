@@ -32,6 +32,24 @@ All player-facing strings come from packages/games/diwan/src/theme.ts. Never har
 - All player-facing strings (card and power names, log sentences, errors, option labels) come from packages/games/cambio/src/theme.ts.
 - The engine follows the same purity rules as Diwan: pure reducer, injected Rng, no I/O, no Date or Math.random, views as the only way state reaches clients. Card ids are opaque and must never reveal a face.
 
+## Time Repair Crew
+
+- Board game for 3-20 players, game id `timecrew`. The rules live in packages/games/timecrew/DESIGN.md, including its Engine notes. The engine and tests must match it; change DESIGN.md first when a rule changes.
+- All player-facing strings come from packages/games/timecrew/src/theme.ts; prompts are data files in src/prompts/.
+- The engine follows the same purity rules as Diwan: pure reducer, injected Rng, no I/O, no Date or Math.random, views as the only way state reaches clients. Timers are engine state advanced by the room's `tick` actions.
+- Mini games implement `MissionModule` (src/missions/types.ts). Host views never show authorship, correct answers, or private choices before their reveal.
+- Not yet registered with the server.
+
+## Animation and visual skill routing
+
+Before any animation, UI, or visual asset task, pick the most applicable skill, load it, and state in one line which skill you picked and why.
+
+- UI, menus, HUD, modals, tooltips, DOM or CSS game elements: `animate` (lightest tool, transform/opacity only, easing, reduced motion). Fallback: `web-animation-design` plus `make-interfaces-feel-better`.
+- Reviewing existing motion code, or any report of low frame rates or jank: `improve-animations` first, to produce a prioritized plan before editing. Fallback: the audit-suite `audit-as-perf-eng` and `audit-as-frontend-eng` lenses.
+- 3D low-poly or voxel prototypes, animated explainers, map routes, trailers, or cutscenes: check `claude-animation-skills` and `claude-animate-skills` for a generator that fits the style, and use it to scaffold or render.
+- New visual direction or layout for a screen: `frontend-design`.
+- If none apply (pure state logic, physics loops, sprite math, shaders), proceed with standard practice and say so. No element may start invisible at opacity 0, and every animation respects prefers-reduced-motion.
+
 ## License
 
 Diwan adapts Secret Hitler (Max Temkin, Mike Boxleiter, Tommy Maranges, Mackenzie Schubert), licensed CC BY-NC-SA 4.0. Diwan must stay free, show attribution on the About screen, and ship under the same license (packages/games/diwan/LICENSE). Use only original art.
