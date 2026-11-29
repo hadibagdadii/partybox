@@ -1,4 +1,32 @@
-import type { Prompt } from './types.js';
+/**
+ * Stand-in missions and prompts for the board and kit tests, which need to know which mission comes
+ * up. The real ones have their own tests.
+ */
+import type { EngineConfig } from './ctx.js';
+import { createCreativeMission } from './missions/creative.js';
+import type { Prompt } from './prompts/types.js';
+import { TIMES } from './rules.js';
+
+export const placeholderMission = createCreativeMission({
+  id: 'placeholder',
+  times: {
+    write: TIMES.write,
+    crewPick: TIMES.crewPick,
+    ballot: TIMES.ballot,
+    reveal: TIMES.reveal,
+  },
+});
+
+export const placeholderDuel = createCreativeMission({
+  id: 'placeholderDuel',
+  duel: true,
+  times: {
+    write: TIMES.duelWrite,
+    crewPick: TIMES.crewPick,
+    ballot: TIMES.duelBallot,
+    reveal: TIMES.duelReveal,
+  },
+});
 
 /** A small pack in the final format. The full Family, Cheeky and Spicy packs come later. */
 export const placeholderPrompts: readonly Prompt[] = [
@@ -213,3 +241,9 @@ export const placeholderPrompts: readonly Prompt[] = [
     text: 'Write the worst pick-up line in history.',
   },
 ];
+
+export const fixtureConfig: EngineConfig = {
+  missions: [placeholderMission],
+  duel: placeholderDuel,
+  prompts: placeholderPrompts,
+};

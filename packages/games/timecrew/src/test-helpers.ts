@@ -3,12 +3,13 @@ import { ROOM_ACTOR, type TimecrewAction } from './actions.js';
 import { previousSpace } from './board.js';
 import { rollerOf, type EngineConfig } from './ctx.js';
 import type { Phase } from './ids.js';
-import { createTimecrewModule, defaultConfig, type TimecrewModule } from './index.js';
+import { createTimecrewModule, type TimecrewModule } from './index.js';
 import type { CreativeState } from './missions/creative.js';
 import type { MissionModule } from './missions/types.js';
 import type { TimecrewOptions } from './options.js';
 import type { Prompt } from './prompts/types.js';
 import type { Contestant, TimecrewEvent, TimecrewState } from './state.js';
+import { fixtureConfig } from './test-fixtures.js';
 
 /** Seat ids are p0..p(n-1). */
 export const pid = (i: number): string => `p${i}`;
@@ -113,16 +114,16 @@ export const brainPrompts: Prompt[] = [
 ];
 
 export const mixedConfig: EngineConfig = {
-  missions: [...defaultConfig.missions, brainFixture],
-  duel: defaultConfig.duel,
-  prompts: [...defaultConfig.prompts, ...brainPrompts],
+  missions: [...fixtureConfig.missions, brainFixture],
+  duel: fixtureConfig.duel,
+  prompts: [...fixtureConfig.prompts, ...brainPrompts],
 };
 
 // ---------------------------------------------------------------------------
 // Driving a game
 // ---------------------------------------------------------------------------
 
-export const game: TimecrewModule = createTimecrewModule();
+export const game: TimecrewModule = createTimecrewModule(fixtureConfig);
 export const mixedGame: TimecrewModule = createTimecrewModule(mixedConfig);
 
 export function newGame(

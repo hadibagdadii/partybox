@@ -17,6 +17,7 @@ export function startRound(ctx: Ctx, round: number): void {
   s.choices = [];
   s.duels = [];
   s.duelIndex = 0;
+  s.duelMissions = [];
   s.mission = null;
   s.lastResult = null;
   s.passed = [];

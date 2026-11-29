@@ -10,10 +10,12 @@ import {
   BUTTERFINGERS_FEE,
   CATCH_UP_CARD_WEIGHT,
   CHRONON_GAIN,
+  DUEL_CONSOLATION,
   FINE,
   GLITCH_LOSS,
   GOOD_CARDS,
   ITEM_PRICES,
+  MAX_DUELS,
   PAYDAY,
   TIMES,
   TURBO_STEPS,
@@ -135,6 +137,10 @@ function effect(ctx: Ctx, c: Contestant, type: (typeof SPACE_TYPES)[number]): Re
 export const shopOffers = (s: TimecrewState, c: Contestant): ItemId[] =>
   hasRoom(c) ? ITEM_IDS.filter((i) => ITEM_PRICES[i] * s.priceMultiplier <= c.chronons) : [];
 
+/** Who gets to challenge: everyone who landed on a Duel space, or a random few of them. */
+const duelists = (ctx: Ctx, landed: Contestant[]): Contestant[] =>
+  landed.length <= MAX_DUELS ? landed : shuffle([...landed], ctx.rng).slice(0, MAX_DUELS);
+
 /** Space effects for every pawn that moved, one type at a time, then the shop and duel choices. */
 export function resolveSpaces(ctx: Ctx): void {
   const { s } = ctx;
@@ -159,14 +165,22 @@ export function resolveSpaces(ctx: Ctx): void {
     const landed = groups.find((g) => g.type === type)!.landed;
     if (landed.length === 0) continue;
     if (type === 'shop' || type === 'duel') {
-      for (const c of landed) {
-        pending.push({ contestantId: c.id, kind: type, done: false, item: null, targetId: null });
-      }
-      emit(ctx, {
-        type: 'batch',
-        space: type,
-        results: landed.map((c) => ({ contestantId: c.id })),
+      const asked = type === 'duel' ? duelists(ctx, landed) : landed;
+      const results = landed.map((c): Result => {
+        if (asked.includes(c)) {
+          pending.push({
+            contestantId: c.id,
+            kind: type,
+            done: false,
+            item: null,
+            targetId: null,
+          });
+          return { contestantId: c.id };
+        }
+        c.chronons += DUEL_CONSOLATION;
+        return { contestantId: c.id, delta: DUEL_CONSOLATION };
       });
+      emit(ctx, { type: 'batch', space: type, results });
       continue;
     }
     const sequence = type === 'paradox' ? shuffle([...landed], ctx.rng) : landed;

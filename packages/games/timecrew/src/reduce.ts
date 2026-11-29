@@ -12,7 +12,7 @@ import {
   startMovement,
   useBoost,
 } from './jump.js';
-import { stepMission } from './missions/run.js';
+import { expireDuelWriting, stepMission, submitDuel } from './missions/run.js';
 import { endRepair, passRepair, useItem } from './repair.js';
 import { buy, challenge, finishChoices, passShop, startChoices } from './spaces.js';
 import type { TimecrewEvent, TimecrewState } from './state.js';
@@ -71,6 +71,8 @@ function expire(ctx: Ctx): void {
       return startChoices(ctx);
     case 'choices':
       return finishChoices(ctx);
+    case 'duelWrite':
+      return expireDuelWriting(ctx);
     case 'mission':
     case 'duel':
       stepMission(ctx, (module, data) => module.expire(data, ctx.rng));
@@ -116,6 +118,7 @@ function handle(ctx: Ctx, actorId: string, action: TimecrewAction): GameError | 
         ? useItem(ctx, actorId, action.item, action.targetId, action.era)
         : wrongPhase();
     case 'submit':
+      if (s.phase === 'duelWrite') return submitDuel(ctx, actorId, action.answer, action.duel);
       if (!inMission) return wrongPhase();
       return stepMission(ctx, (module, data) =>
         module.submit(data, actorId, action.answer, ctx.rng),

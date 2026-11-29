@@ -76,6 +76,7 @@ export const PHASES = [
   'resolve',
   'choices',
   'mission',
+  'duelWrite',
   'duel',
   'repair',
   'audit',
@@ -84,3 +85,18 @@ export const PHASES = [
 export type Phase = (typeof PHASES)[number];
 
 export type MissionFamily = 'creative' | 'brain';
+
+/** The ten mini games. Showdown is the duel; the rest take turns as the round's mission. */
+export const MISSION_IDS = [
+  'explainItTo',
+  'breakingNews',
+  'oneStarReview',
+  'fakeHistory',
+  'eraMashup',
+  'timelineSort',
+  'estimate',
+  'realOrRemix',
+  'anachronismHunt',
+  'showdown',
+] as const;
+export type MissionId = (typeof MISSION_IDS)[number];

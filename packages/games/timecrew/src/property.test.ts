@@ -1,12 +1,16 @@
 import { createRng, type Rng } from '@partybox/shared';
 import { describe, expect, it } from 'vitest';
 import { ROOM_ACTOR, actionSchema, type TimecrewAction } from './actions.js';
-import { spaceAt } from './board.js';
-import { ITEM_IDS, ROUND_CHOICES, TONES } from './ids.js';
+import { ROUND_CHOICES, TONES } from './ids.js';
+import { createTimecrewModule, timecrewModule, type TimecrewModule } from './index.js';
 import type { CreativeState } from './missions/creative.js';
-import { MAX_ITEMS } from './rules.js';
+import type { FakeState } from './missions/fakeHistory.js';
+import { rotationMissions, showdownDuel, estimateMission } from './missions/index.js';
+import { starterPrompts } from './prompts/index.js';
+import { MAX_DUELS, MAX_ITEMS } from './rules.js';
 import type { TimecrewState } from './state.js';
-import { edit, mixedGame as game, seats, type BrainState } from './test-helpers.js';
+import { seats } from './test-helpers.js';
+import { findLeak } from './test-leaks.js';
 
 /** 200 games by default; `PROPERTY_RUNS=1000 pnpm test` (or `pnpm test:full`) for more. */
 const RUNS = Number(process.env.PROPERTY_RUNS ?? 200);
@@ -18,97 +22,28 @@ function check(ok: boolean, seed: number, what: string): void {
 }
 
 const pick = <T>(rng: Rng, items: readonly T[]): T => items[rng.int(items.length)] as T;
-const creativeData = (s: TimecrewState) => s.mission!.data as CreativeState;
-const brainData = (s: TimecrewState) => s.mission!.data as BrainState;
 
-/**
- * Copies of the state that differ only in things the TV must not know yet. The host view of each
- * must be identical to the real one, so no field, list or count can give them away.
- */
-function secretsChanged(s: TimecrewState, rng: Rng): [string, TimecrewState][] {
-  const out: [string, TimecrewState][] = [];
-  const add = (label: string, change: (d: TimecrewState) => void) =>
-    out.push([label, edit(s, change)]);
+/** Answers a mission can still have hidden. */
+function hideable(s: TimecrewState): string[] {
+  const data = s.mission?.data as (CreativeState & FakeState) | undefined;
+  if (!data?.answers || data.stage === 'done') return [];
+  // Fake History hides from its list once there is one.
+  const list = data.options?.length ? data.options : data.answers;
+  return list.filter((a) => !a.hidden).map((a) => a.id);
+}
 
-  if (s.mission?.moduleId === 'estimateFixture') {
-    if (brainData(s).stage === 'answer') {
-      add('correct answer', (d) => (brainData(d).secret += 1 + rng.int(500)));
-      add('guesses', (d) => {
-        const guesses = brainData(d).guesses;
-        for (const id of Object.keys(guesses)) guesses[id] = rng.int(2000);
-      });
-    }
-  } else if (s.mission) {
-    const m = creativeData(s);
-    if (m.stage === 'reveal' || m.stage === 'done') return out;
-    const live = m.answers.filter((a) => !a.hidden && a.text !== '');
-    const a = live.length > 0 ? pick(rng, live) : undefined;
-    const others = live.filter((b) => a && b.entrantId !== a.entrantId);
-    if (a && others.length > 0) {
-      const b = pick(rng, others);
-      add('authorship', (d) => {
-        const data = creativeData(d);
-        const x = data.answers.find((v) => v.id === a.id)!;
-        const y = data.answers.find((v) => v.id === b.id)!;
-        [x.entrantId, y.entrantId] = [y.entrantId, x.entrantId];
-        [x.playerId, y.playerId] = [y.playerId, x.playerId];
-        const swap = (id: string) => (id === a.id ? b.id : id === b.id ? a.id : id);
-        for (const key of Object.keys(data.entries)) data.entries[key] = swap(data.entries[key]!);
-        for (const key of Object.keys(data.picks)) data.picks[key] = swap(data.picks[key]!);
-      });
-    }
-    if (m.stage === 'write' || m.stage === 'crewPick') {
-      add('unshown text', (d) => {
-        for (const answer of creativeData(d).answers) if (answer.text) answer.text = 'changed';
-      });
-    }
-    add('votes', (d) => {
-      const data = creativeData(d);
-      for (const voter of data.voters) {
-        data.votes[voter.playerId] = data.answers.length > 0 ? [pick(rng, data.answers).id] : [];
-      }
-      for (const id of Object.keys(data.picks)) data.picks[id] = pick(rng, data.answers).id;
-    });
+/** Swaps a bot's stock answer for something random. */
+function canned(s: TimecrewState, action: TimecrewAction, rng: Rng, n: number): TimecrewAction {
+  if (action.type !== 'submit') return action;
+  if (action.answer.kind === 'number') {
+    return { ...action, answer: { kind: 'number', value: rng.int(2500) } };
   }
-
-  if (s.phase === 'roll' || s.phase === 'boost') {
-    add('rolls', (d) => {
-      for (const mover of d.movers) if (mover.value !== null) mover.value = 1 + rng.int(8);
-    });
-  }
-  if (s.phase === 'forks') {
-    add('path choices', (d) => {
-      for (const mover of d.movers) {
-        if (mover.choice === null) continue;
-        const c = d.contestants.find((x) => x.id === mover.contestantId)!;
-        mover.choice = pick(rng, spaceAt(c.spaceId).next);
-      }
-    });
-  }
-  if (s.phase === 'choices') {
-    add('shop and duel choices', (d) => {
-      for (const choice of d.choices) {
-        if (!choice.done) continue;
-        choice.item = choice.kind === 'shop' ? pick(rng, ITEM_IDS) : null;
-        choice.targetId = choice.kind === 'duel' ? pick(rng, d.contestants).id : null;
-      }
-    });
-  }
-  // In the boost and repair stages the waiting list shows who holds something playable.
-  if (s.phase !== 'boost' && s.phase !== 'repair') {
-    add('item identities', (d) => {
-      for (const c of d.contestants) c.items = c.items.map(() => pick(rng, ITEM_IDS));
-    });
-  }
-  if (s.audit && s.audit.revealed < s.audit.awards.length) {
-    add('unrevealed awards', (d) => {
-      const audit = d.audit!;
-      for (let i = audit.revealed; i < audit.awards.length; i++) {
-        audit.awards[i] = { id: 'ghostWriter', winnerIds: [pick(rng, d.contestants).id] };
-      }
-    });
-  }
-  return out;
+  if (action.answer.kind !== 'text') return action;
+  const truth = (s.mission?.data as Partial<FakeState> | undefined)?.truth;
+  // Now and then a blank, the true answer, or something others are likely to write too.
+  const odd = ['', truth ?? '', 'the same thing'][rng.int(30)];
+  const text = odd ?? `answer-${n}`;
+  return { ...action, answer: { kind: 'text', text } };
 }
 
 const SECRET_ACTIONS = new Set(['submit', 'crewPick', 'vote', 'buy', 'challenge', 'chooseFork']);
@@ -117,7 +52,11 @@ interface Seen {
   [key: string]: number;
 }
 
-function playRandomGame(seed: number, seen: Seen): TimecrewState {
+function playRandomGame(
+  seed: number,
+  seen: Seen,
+  game: TimecrewModule = timecrewModule,
+): TimecrewState {
   const picker = createRng(seed * 7919 + 17);
   const count = 3 + picker.int(18);
   const tone = pick(picker, TONES);
@@ -155,7 +94,12 @@ function playRandomGame(seed: number, seen: Seen): TimecrewState {
       if (e.type === 'paradox') note(e.event);
       if (e.type === 'itemUsed') note(e.item);
       if (e.type === 'boosted') e.items.forEach(note);
-      if (e.type === 'batch') for (const r of e.results) if (r.card) note(r.card);
+      if (e.type === 'batch') {
+        for (const r of e.results) {
+          if (r.card) note(r.card);
+          if (e.space === 'duel' && r.delta) note('consolation');
+        }
+      }
     }
   };
 
@@ -168,12 +112,15 @@ function playRandomGame(seed: number, seen: Seen): TimecrewState {
 
   for (let step = 0; step < STEP_CAP && !game.isOver(s); step++) {
     note(`phase:${s.phase}`);
-    if (s.mission?.moduleId === 'placeholder') note(`stage:${creativeData(s).stage}`);
 
-    const host = JSON.stringify(game.getHostView(s));
-    for (const [label, other] of secretsChanged(s, picker)) {
-      check(JSON.stringify(game.getHostView(other)) === host, seed, `host view leaks ${label}`);
-    }
+    const leak = findLeak(game, s, picker, step % 25 === 0);
+    check(leak === null, seed, leak ?? '');
+    const data = s.mission?.data as (CreativeState & FakeState) | undefined;
+    if (s.mission) note(`mission:${s.mission.moduleId}`);
+    if (data) note(`stage:${data.stage}`);
+    if (data?.options?.some((o) => o.truth && o.entrantIds.length > 0)) note('wrote the truth');
+    if (s.duels.length > 1 && s.phase === 'duelWrite') note('several duels');
+    check(s.duels.length <= MAX_DUELS, seed, `${s.duels.length} duels`);
 
     const waiting = game.waitingOn!(s);
     for (const id of step % 10 === 0 ? waiting : waiting.slice(0, 1)) {
@@ -181,31 +128,19 @@ function playRandomGame(seed: number, seen: Seen): TimecrewState {
     }
     check(s.timer.durationMs > 0, seed, `no timer in ${s.phase}`);
 
-    const mission = s.mission;
-    if (!idle && mission?.moduleId !== 'estimateFixture' && mission && picker.next() < 0.03) {
-      const hideable = creativeData(s).answers.filter((a) => !a.hidden);
-      if (creativeData(s).stage !== 'done' && hideable.length > 0) {
-        send(ROOM_ACTOR, { type: 'hideAnswer', answerId: pick(picker, hideable).id });
-        note('hidden');
-        continue;
-      }
+    const targets = hideable(s);
+    if (!idle && targets.length > 0 && picker.next() < 0.03) {
+      send(ROOM_ACTOR, { type: 'hideAnswer', answerId: pick(picker, targets) });
+      note('hidden');
+      continue;
     }
 
     if (idle || waiting.length === 0 || picker.next() < 0.04) {
       expire();
     } else {
       const playerId = pick(picker, waiting);
-      let action = pick(picker, game.legalActions!(s, playerId));
-      if (action.type === 'submit') {
-        const answer =
-          action.answer.kind === 'number'
-            ? { kind: 'number' as const, value: picker.int(2000) }
-            : {
-                kind: 'text' as const,
-                text: picker.next() < 0.1 ? '' : `answer-${(written += 1)}`,
-              };
-        action = { type: 'submit', answer };
-      }
+      const offered = pick(picker, game.legalActions!(s, playerId));
+      const action = canned(s, offered, picker, (written += 1));
       send(playerId, actionSchema.parse(action));
     }
 
@@ -224,7 +159,7 @@ describe('random games', () => {
     const seen: Seen = {};
     for (let seed = 1; seed <= RUNS; seed++) {
       const s = playRandomGame(seed, seen);
-      expect(game.isOver(s), `seed ${seed} did not finish`).toBe(true);
+      expect(timecrewModule.isOver(s), `seed ${seed} did not finish`).toBe(true);
       expect(s.winners!.length, `seed ${seed} has no winner`).toBeGreaterThan(0);
     }
     // The random games really exercised the rules.
@@ -236,7 +171,14 @@ describe('random games', () => {
       'phase:forks',
       'phase:boost',
       'phase:choices',
+      'phase:duelWrite',
       'phase:duel',
+      'several duels',
+      'consolation',
+      'wrote the truth',
+      ...[...rotationMissions, showdownDuel].map((m) => `mission:${m.id}`),
+      'stage:pick',
+      'stage:answer',
       'phase:audit',
       'stage:crewPick',
       'stage:ballot',
@@ -261,4 +203,35 @@ describe('random games', () => {
     ];
     expect(wanted.filter((key) => !seen[key])).toEqual([]);
   }, 600_000);
+
+  it('catches a brain mission that shows its answer early', () => {
+    const leaky = {
+      ...estimateMission,
+      publicView: (s: Parameters<typeof estimateMission.publicView>[0]) => ({
+        ...estimateMission.publicView(s),
+        planted: s.solution,
+      }),
+    };
+    const game = createTimecrewModule({
+      missions: [leaky],
+      duel: showdownDuel,
+      prompts: starterPrompts,
+    });
+    expect(() => playRandomGame(1, {}, game)).toThrow(/the TV leaks correct answer/);
+  });
+  it('catches a brain mission that leaks its answer to a phone', () => {
+    const leaky = {
+      ...estimateMission,
+      privateView: (s: Parameters<typeof estimateMission.privateView>[0], playerId: string) => ({
+        ...estimateMission.privateView(s, playerId),
+        planted: s.solution,
+      }),
+    };
+    const game = createTimecrewModule({
+      missions: [leaky],
+      duel: showdownDuel,
+      prompts: starterPrompts,
+    });
+    expect(() => playRandomGame(1, {}, game)).toThrow(/a phone leaks correct answer/);
+  });
 });

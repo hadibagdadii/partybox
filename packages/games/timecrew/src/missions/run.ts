@@ -1,11 +1,13 @@
 /** Runs missions and duels inside the round: timers, payouts, and duel stakes. */
 import type { GameError } from '@partybox/shared';
+import type { Answer } from '../actions.js';
 import { spaceAt } from '../board.js';
-import { contestant, emit, enter, rollerOf, startTimer, take, type Ctx } from '../ctx.js';
+import { contestant, emit, enter, err, rollerOf, startTimer, take, type Ctx } from '../ctx.js';
 import { selectPrompt } from '../prompts/select.js';
 import { startRepair } from '../repair.js';
 import { DUEL_STAKE, PARTICIPATION, PAYOUTS } from '../rules.js';
-import type { Payout, TimecrewState } from '../state.js';
+import type { ActiveMission, Duel, Payout, TimecrewState } from '../state.js';
+import { theme } from '../theme.js';
 import { chooseMission } from './schedule.js';
 import type { AnyMission, MissionContext, MissionEntrant, MissionResult } from './types.js';
 
@@ -15,12 +17,13 @@ export function missionModule(ctx: Pick<Ctx, 'config'>, id: string): AnyMission 
   return found;
 }
 
-function launch(
+/** Draws a prompt and sets up one mission. */
+function prepare(
   ctx: Ctx,
   module: AnyMission,
   entrants: MissionEntrant[],
   voters: MissionContext['voters'],
-): void {
+): ActiveMission {
   const { s } = ctx;
   const { prompt, used } = selectPrompt(
     ctx.config.prompts,
@@ -38,7 +41,7 @@ function launch(
     tone: s.options.tone,
     rng: ctx.rng,
   });
-  s.mission = { moduleId: module.id, promptId: prompt.id, data };
+  return { moduleId: module.id, promptId: prompt.id, data };
 }
 
 const voterList = (s: TimecrewState) =>
@@ -48,31 +51,90 @@ export function startMission(ctx: Ctx): void {
   const { s } = ctx;
   const module = chooseMission(ctx.config.missions, s.missionHistory, ctx.rng);
   s.missionHistory.push(module.id);
-  launch(
+  s.mission = prepare(
     ctx,
     module,
     s.contestants.map((c) => ({ id: c.id, memberIds: [...c.memberIds] })),
     voterList(s),
   );
   emit(ctx, { type: 'missionStarted', missionId: module.id });
-  enter(s, 'mission', module.timer(s.mission!.data)!.durationMs);
+  enter(s, 'mission', module.timer(s.mission.data)!.durationMs);
 }
 
-/** Starts the next queued duel, or moves on to repairs when there are none left. */
-export function startDuel(ctx: Ctx): void {
+/** The players who write for a duel: each side's roller. */
+export const duelWriters = (s: TimecrewState, duel: Duel): string[] =>
+  [duel.challengerId, duel.targetId].map((id) => rollerOf(s, contestant(s, id)));
+
+/** Whether a duel's mission still takes answers. */
+export const isWriting = (module: AnyMission, mission: ActiveMission): boolean =>
+  module.timer(mission.data)?.id === 'write';
+
+/** Sets up every queued duel and lets them all write at once, or moves on to repairs. */
+export function startDuels(ctx: Ctx): void {
   const { s } = ctx;
-  const duel = s.duels[s.duelIndex];
-  if (!duel) return startRepair(ctx);
-  const duelists = [duel.challengerId, duel.targetId];
+  if (s.duels.length === 0) return startRepair(ctx);
   const module = ctx.config.duel;
-  launch(
-    ctx,
-    module,
-    duelists.map((id) => ({ id, memberIds: [rollerOf(s, contestant(s, id))] })),
-    voterList(s).filter((v) => !duelists.includes(v.entrantId)),
+  s.duelMissions = s.duels.map((duel) => {
+    const sides = [duel.challengerId, duel.targetId];
+    return prepare(
+      ctx,
+      module,
+      sides.map((id) => ({ id, memberIds: [rollerOf(s, contestant(s, id))] })),
+      voterList(s).filter((v) => !sides.includes(v.entrantId)),
+    );
+  });
+  s.duelIndex = 0;
+  enter(s, 'duelWrite', module.timer(s.duelMissions[0]!.data)!.durationMs);
+}
+
+/** Puts the duel at `duelIndex` to the vote, or moves on to repairs when there are none left. */
+function startDuelVote(ctx: Ctx): void {
+  const { s } = ctx;
+  const mission = s.duelMissions.shift();
+  if (!mission) return startRepair(ctx);
+  s.mission = mission;
+  emit(ctx, { type: 'duelStarted', ...s.duels[s.duelIndex]! });
+  enter(s, 'duel', ctx.config.duel.timer(mission.data)!.durationMs);
+}
+
+const writingDone = (ctx: Ctx): boolean =>
+  ctx.s.duelMissions.every((m) => !isWriting(ctx.config.duel, m));
+
+/**
+ * The duel this player writes for next, as an index into `duels`. A player in several duels writes
+ * them one after another, inside the one timer.
+ */
+export function duelTurn(config: Ctx['config'], s: TimecrewState, playerId: string): number | null {
+  const at = s.duelMissions.findIndex(
+    (m) => isWriting(config.duel, m) && config.duel.waitingOn(m.data).includes(playerId),
   );
-  emit(ctx, { type: 'duelStarted', ...duel });
-  enter(s, 'duel', module.timer(s.mission!.data)!.durationMs);
+  return at === -1 ? null : at;
+}
+
+export function submitDuel(
+  ctx: Ctx,
+  playerId: string,
+  answer: Answer,
+  index?: number,
+): GameError | null {
+  const { s } = ctx;
+  const mine = s.duels.flatMap((duel, i) => (duelWriters(s, duel).includes(playerId) ? [i] : []));
+  const at = index ?? duelTurn(ctx.config, s, playerId) ?? mine[0];
+  if (at === undefined || !mine.includes(at)) {
+    return err('not_your_turn', theme.errors.notYourTurnToWrite);
+  }
+  const error = ctx.config.duel.submit(s.duelMissions[at]!.data, playerId, answer, ctx.rng);
+  if (error) return error;
+  if (writingDone(ctx)) startDuelVote(ctx);
+  return null;
+}
+
+export function expireDuelWriting(ctx: Ctx): void {
+  const { duel } = ctx.config;
+  for (const m of ctx.s.duelMissions) {
+    if (isWriting(duel, m)) duel.expire(m.data, ctx.rng);
+  }
+  startDuelVote(ctx);
 }
 
 /**
@@ -133,7 +195,7 @@ function finishMission(ctx: Ctx, module: AnyMission): void {
   s.lastResult = { missionId: module.id, result: module.tally(data), payouts };
   emit(ctx, { type: 'missionPaid', missionId: module.id, payouts });
   s.mission = null;
-  startDuel(ctx);
+  startDuels(ctx);
 }
 
 function finishDuel(ctx: Ctx, module: AnyMission): void {
@@ -154,5 +216,5 @@ function finishDuel(ctx: Ctx, module: AnyMission): void {
   emit(ctx, { type: 'duelResolved', ...duel, winnerId, amount });
   s.mission = null;
   s.duelIndex += 1;
-  startDuel(ctx);
+  startDuelVote(ctx);
 }

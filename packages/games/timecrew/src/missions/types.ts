@@ -19,11 +19,14 @@ export interface MissionContext {
 
 /** What a player may send to a running mission. */
 export type MissionAction =
-  | { type: 'submit'; answer: Answer }
+  | { type: 'submit'; answer: Answer; duel?: number }
   | { type: 'crewPick'; answerId: string }
   | { type: 'vote'; answerIds: string[]; final: boolean };
 
-/** One step of a mission. Each step has its own timer; ids never repeat within a mission. */
+/**
+ * One step of a mission. Each step has its own timer; ids never repeat within a mission. A duel
+ * module's first stage is `write`: every duel of a round writes at the same time.
+ */
 export interface MissionStage {
   id: string;
   durationMs: number;

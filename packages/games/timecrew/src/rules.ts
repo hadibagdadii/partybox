@@ -56,6 +56,13 @@ export const BUTTERFINGERS_FEE = 2;
 export const PAYOUTS: readonly number[] = [10, 7, 5];
 export const PARTICIPATION = 2;
 export const DUEL_STAKE = 6;
+/** Duels per round; further Duel landings get the consolation instead. */
+export const MAX_DUELS = 3;
+export const DUEL_CONSOLATION = 3;
+
+/** Fake History: finding the truth is worth fooling this many players. */
+export const TRUTH_POINTS = 2;
+export const QUICK_QUESTIONS = 5;
 
 export const ANSWER_MAX = 100;
 export const GALLERY_MIN_ENTRANTS = 9;
@@ -75,8 +82,13 @@ export const TIMES = {
   crewPick: 20_000,
   ballot: 30_000,
   reveal: 8_000,
+  longReveal: 10_000,
+  sort: 45_000,
+  estimate: 30_000,
+  quick: 10_000,
+  hunt: 40_000,
   duelWrite: 25_000,
-  duelBallot: 15_000,
+  duelBallot: 12_000,
   duelReveal: 6_000,
   repair: 30_000,
   repairIdle: 8_000,

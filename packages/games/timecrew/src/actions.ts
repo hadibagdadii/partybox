@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BOOST_ITEMS, ERAS, ITEM_IDS, REPAIR_ITEMS } from './ids.js';
-import { ANSWER_MAX } from './rules.js';
+import { ANSWER_MAX, MAX_DUELS } from './rules.js';
 
 const id = z.string().min(1).max(64);
 
@@ -27,7 +27,17 @@ export const actionSchema = z.discriminatedUnion('type', [
     targetId: id.optional(),
     era: z.enum(ERAS).optional(),
   }),
-  z.object({ type: z.literal('submit'), answer: answerSchema }),
+  z.object({
+    type: z.literal('submit'),
+    answer: answerSchema,
+    /** Which duel this answers, while duels write together. Your first unanswered one if absent. */
+    duel: z
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_DUELS - 1)
+      .optional(),
+  }),
   z.object({ type: z.literal('crewPick'), answerId: id }),
   /** Replaces your ballot for this stage; `final` finishes it. */
   z.object({ type: z.literal('vote'), answerIds: z.array(id).max(20), final: z.boolean() }),

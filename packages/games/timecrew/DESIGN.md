@@ -90,7 +90,7 @@ Ten mini games in three families. The game alternates creative and brain mission
 
 **Duel** (1v1, from Duel spaces):
 
-- Showdown: both duelists answer the same creative prompt and everyone else votes. The winner takes 6 chronons from the loser. Several duels in one round run back to back, 40 seconds each.
+- Showdown: both duelists answer the same creative prompt and everyone else votes. The winner takes 6 chronons from the loser. All of a round's duels write at the same time (25 s), then their votes run back to back (12 s each). At most 3 duels a round; extra Duel landings get 3 chronons instead.
 
 **Fair play rules:** answers stay anonymous until the votes are in; hard timers (60 to 90 s to write, 30 s to vote); late or blank answers get the 2-chronon participation payout only; the host can hide any answer on the TV.
 
@@ -142,7 +142,7 @@ Rulings for cases the design above leaves open. The engine and tests follow them
 
 5. Stages: Paradox Event (rounds 4 and 8 only), roll, boost, forks, movement and space effects, space choices, mission, duels, repair. After the last repair: audit, then the end.
 6. Timers are engine state. The room sends `tick` with a timestamp; the first tick after a stage opens starts its deadline, and a later tick at or past the deadline applies the stage's default. A stage ends early once everyone has acted.
-7. Times: roll 15 s (then rolled for you), boost 10 s, fork 10 s (random path), space choices 15 s, repair 30 s, Paradox Event and space results 8 s, each audit step 6 s. A stage with nothing to decide is skipped, except the repair and result displays.
+7. Times: roll 15 s (then rolled for you), boost 10 s, fork 10 s (random path), space choices 15 s, duel writing 25 s, repair 30 s, Paradox Event and space results 8 s, each audit step 6 s. A stage with nothing to decide is skipped, except the repair and result displays.
 8. `tick` and `hideAnswer` come from the room only; players cannot send them.
 
 ### Anomaly and repair
@@ -192,7 +192,7 @@ Rulings for cases the design above leaves open. The engine and tests follow them
 ### Missions and duels
 
 35. Missions alternate creative and brain when both exist. A mission returns only after all but one of the other missions in its family have been played since.
-36. Duels run after the mission: 25 s to write and 15 s to vote. The winner takes up to 6 chronons; a tie moves nothing; a real answer beats a blank or hidden one. A duelling crew's roller writes, and duelling crews do not vote.
+36. Duels run after the mission. All of them write together in one 25 s stage, then each in turn gets a 12 s vote and a 6 s result. The winner takes up to 6 chronons; a tie moves nothing; a real answer beats a blank or hidden one. A duelling crew's roller writes, and duelling crews do not vote on their own duel. (T2 changed this from one duel at a time with a 15 s vote.)
 
 ### Ending
 
@@ -202,3 +202,29 @@ Rulings for cases the design above leaves open. The engine and tests follow them
 ### Prompts
 
 39. A mission prompt comes from the anomaly's era or `any`. When every matching prompt has been used, that pool starts over. The `usedPromptIds` option carries used prompts into the next game; the room fills it when the game is registered.
+
+### Duels at scale
+
+40. With more than 3 Duel landings, 3 landers picked at random duel. The others get 3 chronons with the space effects and are not asked for a target.
+41. One contestant can be in several duels in a round. Their writer answers each in turn inside the same 25 s, and each duel has its own prompt.
+42. While duels write, the TV shows each duel's prompt and who has written, never an answer. Answers can be hidden once their duel is on screen.
+
+### Mini games
+
+43. Explain It To, Breaking News, One-Star Review and Era Mashup are the creative kit: 75 s to write, 20 s crew pick, 30 s ballots, 8 s reveal. Showdown is the same kit with one matchup.
+44. Brain games have no writing or voting: Timeline Sort 45 s, Estimate the Past 30 s, Real or Remix 10 s a statement, Anachronism Hunt 40 s, each with a 10 s reveal. One answer per step, and no changing it.
+45. The engine has no clock, so "faster" means the answer reached the room first. In a crew, every member answers and the best one counts.
+46. Brain points, which feed Big Brain, are 0 to 100 by accuracy only; speed affects rank only. Hidden answers do not apply: there is no text to hide.
+47. Timeline Sort accuracy is the number of pairs in the right order, 0 to 6 (0 cannot place); the earlier of two equally accurate answers ranks higher.
+48. Estimate the Past ranks by distance, so the closest guess wins however far off it is, and equal distances share a rank. Points fall from 100 to 0 at the prompt's `scale`.
+49. Real or Remix: one prompt is a set of 5 statements, shown one at a time in random order. Equal scores share a rank.
+50. Anachronism Hunt allows one guess. Only a correct one can place, earliest first.
+
+### Fake History
+
+51. Write (75 s), crew pick (20 s), pick the truth (30 s), reveal (10 s). Everyone picks from one list of all the fakes plus the truth, in random order. It has no head-to-head or gallery matchups, since the truth would have to be in every one. A list of one skips the pick.
+52. You cannot pick your own answer or your crew's.
+53. Every option is shown in sentence case without punctuation at the end, so style gives nothing away. Identical fakes (ignoring case, punctuation and articles) merge into one option credited to each writer.
+54. Writing the truth is accepted like any answer, since refusing it would reveal it. It counts as finding the truth, its writer's phone looks like any other's, and their pick fools nobody.
+55. Score: 1 for each player fooled, plus 2 for finding the truth (a crew gets 2 times the share of its members who found it). Players fooled count toward Ghost Writer and as votes received. Picking counts as taking part, so a player who wrote nothing can still score.
+56. Hiding an option on the list works the same for the true one as for a fake: it leaves the list, its picks are refunded, and everyone is asked to finish again. Refusing would point at the truth.

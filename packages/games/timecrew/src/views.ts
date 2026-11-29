@@ -9,7 +9,7 @@ import type { Era, ItemId, MissionFamily, Mode, Phase, RepairItem, Rounds, Tone 
 import { itemTargets } from './items.js';
 import { atFork, moverOf, usableBoosts } from './jump.js';
 import { legalActions, waitingOn } from './legal.js';
-import { missionModule } from './missions/run.js';
+import { duelTurn, duelWriters, isWriting, missionModule } from './missions/run.js';
 import type { MissionPrivateView, MissionPublicView } from './missions/types.js';
 import { playableItems, tokenPrice } from './repair.js';
 import { shopOffers } from './spaces.js';
@@ -70,6 +70,8 @@ export interface TimecrewHostView {
   duels: Duel[];
   mission: { id: string; family: MissionFamily; view: MissionPublicView } | null;
   duel: (Duel & { index: number; view: MissionPublicView }) | null;
+  /** Every duel of the round while they write together: prompts and who has written, no answers. */
+  duelWriting: (Duel & { index: number; promptText: string; written: string[] })[] | null;
   /** The last mission's payouts, once made. */
   payouts: { missionId: string; payouts: Payout[] } | null;
   /** Contestants done with the repair window. */
@@ -95,6 +97,8 @@ export interface TimecrewPlayerView extends TimecrewHostView {
     | null;
   repairItems: { item: RepairItem; targets: string[] }[];
   missionPrivate: MissionPrivateView | null;
+  /** The duel you are writing for, as an index into `duelWriting`. */
+  duelTurn: number | null;
   legalActions: ClientAction[];
 }
 
@@ -102,6 +106,22 @@ const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 const jumping = (phase: Phase): boolean =>
   phase === 'roll' || phase === 'boost' || phase === 'forks' || phase === 'resolve';
+
+/**
+ * Built field by field: a duel whose two answers are in has already moved on to its ballot, whose
+ * view would show them early.
+ */
+const writingDuels = (config: EngineConfig, s: TimecrewState) =>
+  s.duelMissions.map((mission, index) => {
+    const duel = s.duels[index]!;
+    const unwritten = isWriting(config.duel, mission) ? config.duel.waitingOn(mission.data) : [];
+    return {
+      ...duel,
+      index,
+      promptText: config.duel.publicView(mission.data).promptText,
+      written: duelWriters(s, duel).filter((id) => !unwritten.includes(id)),
+    };
+  });
 
 export function getHostView(config: EngineConfig, s: TimecrewState): TimecrewHostView {
   const rollsShown = s.phase === 'forks' || s.phase === 'resolve';
@@ -153,6 +173,7 @@ export function getHostView(config: EngineConfig, s: TimecrewState): TimecrewHos
     duel: duel
       ? { ...duel, index: s.duelIndex, view: copy(module!.publicView(s.mission!.data)) }
       : null,
+    duelWriting: s.phase === 'duelWrite' ? writingDuels(config, s) : null,
     payouts: s.lastResult
       ? copy({ missionId: s.lastResult.missionId, payouts: s.lastResult.payouts })
       : null,
@@ -184,6 +205,7 @@ export function getPlayerView(
     choice: null,
     repairItems: [],
     missionPrivate: null,
+    duelTurn: null,
     legalActions: [],
   };
   if (!player) return { ...host, ...nothing };
@@ -191,7 +213,14 @@ export function getPlayerView(
   const c = contestant(s, player.contestantId);
   const mover = jumping(s.phase) ? moverOf(s, c.id) : undefined;
   const choice = s.choices.find((ch) => ch.contestantId === c.id);
-  const inMission = (s.phase === 'mission' || s.phase === 'duel') && s.mission;
+  const turn = s.phase === 'duelWrite' ? duelTurn(config, s, playerId) : null;
+  // The mission you are acting in: the running one, or the duel you are writing for.
+  const mine =
+    turn !== null
+      ? s.duelMissions[turn]!
+      : s.phase === 'mission' || s.phase === 'duel'
+        ? s.mission
+        : null;
   return {
     ...host,
     you: { playerId, contestantId: c.id, isRoller: rollerOf(s, c) === playerId },
@@ -222,9 +251,10 @@ export function getPlayerView(
       s.phase === 'repair'
         ? playableItems(s, c).map((item) => ({ item, targets: itemTargets(s, c, item) }))
         : [],
-    missionPrivate: inMission
-      ? copy(missionModule({ config }, s.mission!.moduleId).privateView(s.mission!.data, playerId))
+    missionPrivate: mine
+      ? copy(missionModule({ config }, mine.moduleId).privateView(mine.data, playerId))
       : null,
+    duelTurn: turn,
     legalActions: legalActions(config, s, playerId),
   };
 }

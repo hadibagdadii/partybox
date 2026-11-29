@@ -12,7 +12,7 @@ import {
   TONES,
 } from './ids.js';
 import { promptPool, selectPrompt } from './prompts/select.js';
-import { placeholderPrompts } from './prompts/placeholder.js';
+import { placeholderPrompts } from './test-fixtures.js';
 import { theme } from './theme.js';
 import { createRng } from '@partybox/shared';
 import {

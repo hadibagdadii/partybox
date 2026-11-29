@@ -2,9 +2,9 @@ import type { GameModule } from '@partybox/shared';
 import { actionSchema, type TimecrewAction } from './actions.js';
 import type { EngineConfig } from './ctx.js';
 import { legalActions, waitingOn } from './legal.js';
-import { placeholderDuel, placeholderMission } from './missions/placeholder.js';
+import { rotationMissions, showdownDuel } from './missions/index.js';
 import { defaultOptions, optionsSchema, type TimecrewOptions } from './options.js';
-import { placeholderPrompts } from './prompts/placeholder.js';
+import { starterPrompts } from './prompts/index.js';
 import { reduce } from './reduce.js';
 import { MAX_PLAYERS, MIN_PLAYERS } from './rules.js';
 import { createInitialState } from './setup.js';
@@ -35,6 +35,8 @@ export { BOARD, START_SPACE, spaceAt, type Space } from './board.js';
 export { dealCrews, validCrews } from './crews.js';
 export type { EngineConfig } from './ctx.js';
 export { createCreativeMission } from './missions/creative.js';
+export { rotationMissions, showdownDuel } from './missions/index.js';
+export { starterPrompts } from './prompts/index.js';
 export type * from './missions/types.js';
 export type { Prompt } from './prompts/types.js';
 export type * from './state.js';
@@ -50,9 +52,9 @@ export type TimecrewModule = GameModule<
 >;
 
 export const defaultConfig: EngineConfig = {
-  missions: [placeholderMission],
-  duel: placeholderDuel,
-  prompts: placeholderPrompts,
+  missions: rotationMissions,
+  duel: showdownDuel,
+  prompts: starterPrompts,
 };
 
 /** The game built from a set of missions and prompts. */

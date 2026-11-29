@@ -82,6 +82,7 @@ export function createInitialState(
     choices: [],
     duels: [],
     duelIndex: 0,
+    duelMissions: [],
     mission: null,
     lastResult: null,
     missionHistory: [],

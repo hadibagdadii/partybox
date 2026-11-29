@@ -3,6 +3,7 @@ import type {
   Era,
   GusCard,
   ItemId,
+  MissionId,
   Mode,
   ParadoxEvent,
   Phase,
@@ -110,6 +111,7 @@ const phases = {
   resolve: 'Space effects',
   choices: 'Shop and challenge',
   mission: 'Mission',
+  duelWrite: 'Duelists, write',
   duel: 'Showdown',
   repair: 'Repair',
   audit: 'Timeline Audit',
@@ -125,11 +127,28 @@ const gus = {
   resolve: 'Consequences. My favorite part.',
   choices: 'Spend money or pick a fight. Very mature.',
   mission: 'Mission time. Try to look employable.',
+  duelWrite: 'Duelists, sharpen your keyboards. Everyone else, judge silently.',
   duel: 'Two interns enter. One leaves slightly poorer.',
   repair: 'Repairs. Please touch nothing you cannot afford.',
   audit: 'The machine is rebooting. Running the Timeline Audit.',
   over: 'A new Director. I give it a week.',
 } satisfies Record<Phase, string>;
+
+const missions = {
+  explainItTo: { name: 'Explain It To...', hint: 'Explain it in one sentence.' },
+  breakingNews: { name: 'Breaking News', hint: 'Write the next headline.' },
+  oneStarReview: { name: 'One-Star Review', hint: 'Review it like an angry tourist.' },
+  fakeHistory: {
+    name: 'Fake History',
+    hint: 'Fill the blank with a convincing lie, then find the truth.',
+  },
+  eraMashup: { name: 'Era Mashup', hint: 'Pitch an invention made from both.' },
+  timelineSort: { name: 'Timeline Sort', hint: 'Put them in order, earliest first.' },
+  estimate: { name: 'Estimate the Past', hint: 'Closest number wins.' },
+  realOrRemix: { name: 'Real or Remix', hint: "Real, or one of GUS's fakes?" },
+  anachronismHunt: { name: 'Anachronism Hunt', hint: "Find what doesn't belong. Fast." },
+  showdown: { name: 'Showdown', hint: 'Same prompt, two interns, one winner.' },
+} satisfies Record<MissionId, { name: string; hint: string }>;
 
 export const theme = {
   title: 'Time Repair Crew',
@@ -151,6 +170,9 @@ export const theme = {
   tones,
   phases,
   gus,
+  missions,
+  /** Real or Remix choices, by pick index. */
+  realOrRemix: ['Real', 'Remix'],
   crewNames: [
     'The Paradoxes',
     'Second Hands',

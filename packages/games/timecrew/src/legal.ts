@@ -4,7 +4,7 @@ import { contestant, rollerOf, type EngineConfig } from './ctx.js';
 import { ERAS } from './ids.js';
 import { itemTargets } from './items.js';
 import { atFork, moverOf, usableBoosts } from './jump.js';
-import { missionModule } from './missions/run.js';
+import { duelTurn, isWriting, missionModule } from './missions/run.js';
 import { playableItems } from './repair.js';
 import { shopOffers } from './spaces.js';
 import type { TimecrewState } from './state.js';
@@ -37,6 +37,14 @@ export function waitingOn(config: EngineConfig, s: TimecrewState): string[] {
         s,
         s.choices.filter((c) => !c.done).map((c) => c.contestantId),
       );
+    case 'duelWrite':
+      return [
+        ...new Set(
+          s.duelMissions
+            .filter((m) => isWriting(config.duel, m))
+            .flatMap((m) => config.duel.waitingOn(m.data)),
+        ),
+      ];
     case 'mission':
     case 'duel': {
       const mission = s.mission!;
@@ -66,6 +74,12 @@ export function legalActions(
   if (s.phase === 'mission' || s.phase === 'duel') {
     const mission = s.mission!;
     return missionModule({ config }, mission.moduleId).legalActions(mission.data, playerId);
+  }
+  if (s.phase === 'duelWrite') {
+    const at = duelTurn(config, s, playerId)!;
+    return config.duel
+      .legalActions(s.duelMissions[at]!.data, playerId)
+      .map((a) => (a.type === 'submit' ? { ...a, duel: at } : a));
   }
   const c = contestant(s, player.contestantId);
   const mover = moverOf(s, c.id);

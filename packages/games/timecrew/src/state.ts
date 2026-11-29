@@ -177,6 +177,11 @@ export interface TimecrewState {
   /** Duels challenged this round, in the order they run. */
   duels: Duel[];
   duelIndex: number;
+  /**
+   * Duel missions not yet voted on, in order: all of them while they write, then the ones after
+   * the running duel. Never copied into a view.
+   */
+  duelMissions: ActiveMission[];
   mission: ActiveMission | null;
   /** The most recent finished mission's results, once paid. */
   lastResult: { missionId: string; result: MissionResult; payouts: Payout[] } | null;
