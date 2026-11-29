@@ -44,11 +44,27 @@ All player-facing strings come from packages/games/diwan/src/theme.ts. Never har
 
 Before any animation, UI, or visual asset task, pick the most applicable skill, load it, and state in one line which skill you picked and why.
 
+Not installed: `animate`, `improve-animations`, `claude-animation-skills`, `claude-animate-skills`. Where a line below lists a fallback, the fallback applies.
+
 - UI, menus, HUD, modals, tooltips, DOM or CSS game elements: `animate` (lightest tool, transform/opacity only, easing, reduced motion). Fallback: `web-animation-design` plus `make-interfaces-feel-better`.
 - Reviewing existing motion code, or any report of low frame rates or jank: `improve-animations` first, to produce a prioritized plan before editing. Fallback: the audit-suite `audit-as-perf-eng` and `audit-as-frontend-eng` lenses.
-- 3D low-poly or voxel prototypes, animated explainers, map routes, trailers, or cutscenes: check `claude-animation-skills` and `claude-animate-skills` for a generator that fits the style, and use it to scaffold or render.
+- 3D low-poly or voxel prototypes, animated explainers, map routes, trailers, or cutscenes: `claude-animation-skills` and `claude-animate-skills` (no fallback listed, so use standard practice and say so).
 - New visual direction or layout for a screen: `frontend-design`.
 - If none apply (pure state logic, physics loops, sprite math, shaders), proceed with standard practice and say so. No element may start invisible at opacity 0, and every animation respects prefers-reduced-motion.
+
+Also available, by job (all `hzblj-skills:`):
+
+- Motion: `ui-motion`, `css-animations`.
+- Press, hover and focus states: `ui-interactions`.
+- Radius, shadows and hit areas: `ui-surfaces`.
+- Text: `ui-typography`.
+- Re-renders: `performance`. Types: `type-safety`.
+- Finishing pass on a component: `/polish`.
+- Hard motion problems: the `animation-specialist` agent.
+
+The web app already uses the Motion library (`motion`, formerly framer-motion) for card and board motion. Keep it. Don't adopt GSAP or rewrite existing Motion code because a skill or agent prefers another tool.
+
+SpriteCook can generate game art but uses paid credits: only use it after asking me.
 
 ## License
 
