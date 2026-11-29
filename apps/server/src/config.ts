@@ -5,6 +5,13 @@ export interface Limit {
   windowMs: number;
 }
 
+export interface TestHooks {
+  /** Shrinks real waiting time on game timers; the engine still sees the full duration. */
+  clockScale?: number;
+  /** Seeds room codes and games, so a test game replays the same way. */
+  seed?: number;
+}
+
 export interface ServerConfig {
   isProd: boolean;
   port: number;
@@ -12,6 +19,10 @@ export interface ServerConfig {
   devTools: boolean;
   /** Offers Cambio in the game picker. Always on in dev; production needs ENABLE_CAMBIO=true. */
   enableCambio: boolean;
+  /** Offers Time Repair Crew. Always on in dev; production needs ENABLE_TIMECREW=true. */
+  enableTimecrew: boolean;
+  /** Test hooks for games with timers and seeded rooms. Ignored without dev tools. */
+  test?: TestHooks | undefined;
   /** Bot timing and seed; tests set the delays to 0. Ignored without dev tools. */
   bots:
     | {
@@ -45,7 +56,8 @@ export interface LoadedConfig {
 
 export const DEFAULT_LIMITS: ServerConfig['limits'] = {
   createRoom: { max: 10, windowMs: 10 * 60 * 1000 },
-  join: { max: 30, windowMs: 60 * 1000 },
+  // A full table of 20 phones on one home network shares a public IP.
+  join: { max: 100, windowMs: 60 * 1000 },
 };
 
 /**
@@ -96,6 +108,7 @@ export function loadConfig(env: Env, defaults: { webDist?: string } = {}): Loade
       port: int('PORT', 3000, 1),
       devTools: !isProd,
       enableCambio: isProd ? flag('ENABLE_CAMBIO') : true,
+      enableTimecrew: isProd ? flag('ENABLE_TIMECREW') : true,
       bots: isProd
         ? undefined
         : { minDelayMs: botMs('BOT_MIN_DELAY_MS'), maxDelayMs: botMs('BOT_MAX_DELAY_MS') },

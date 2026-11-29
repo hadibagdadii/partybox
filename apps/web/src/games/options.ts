@@ -7,7 +7,18 @@ interface BaseField {
   visibleWhen?: (values: Record<string, unknown>) => boolean;
 }
 
+/** A choice that asks before it applies, sending `patch` instead of just its value. */
+export interface ChoiceConfirm {
+  message: string;
+  yes: string;
+  no: string;
+  patch: Record<string, unknown>;
+}
+
 export type OptionField =
-  | (BaseField & { kind: 'choice'; choices: { value: string; label: string }[] })
+  | (BaseField & {
+      kind: 'choice';
+      choices: { value: string | number; label: string; confirm?: ChoiceConfirm }[];
+    })
   | (BaseField & { kind: 'boolean' })
   | (BaseField & { kind: 'integer'; min: number; max: number; step?: number });

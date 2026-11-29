@@ -38,7 +38,7 @@ All player-facing strings come from packages/games/diwan/src/theme.ts. Never har
 - All player-facing strings come from packages/games/timecrew/src/theme.ts; prompts are data files in src/prompts/.
 - The engine follows the same purity rules as Diwan: pure reducer, injected Rng, no I/O, no Date or Math.random, views as the only way state reaches clients. Timers are engine state advanced by the room's `tick` actions.
 - Mini games implement `MissionModule` (src/missions/types.ts). Host views never show authorship, correct answers, or private choices before their reveal.
-- Not yet registered with the server.
+- Registered behind `ENABLE_TIMECREW` (always on in dev). The web app imports `@partybox/timecrew/client` only: the package root holds prompt answers.
 
 ## Animation and visual skill routing
 

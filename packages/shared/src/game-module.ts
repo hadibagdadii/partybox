@@ -59,6 +59,38 @@ export interface GameModule<State, Action, Event, HostView, PlayerView, Options 
   vipOnlyActions?: readonly string[];
   /** Neutral id of the winning team once the game is over, for server logs. */
   winnerTeam?(state: State): string | null;
+  /** Timers the game keeps in its state, driven by the room's clock. */
+  clock?: GameClock<State, Action>;
+  /**
+   * Moves the room makes for players who have no choice left to make. The room applies them right
+   * after a change, before any view is sent, until there are none.
+   */
+  autoActions?(state: State): PlayerAction<Action>[];
+  /** The room action that takes an answer off the table; only games the host can moderate. */
+  hideAnswer?(answerId: string): PlayerAction<Action>;
+  /** Options to carry into the room's next game, such as the prompts already played. */
+  carryOptions?(state: State): Partial<Options>;
+  /**
+   * Fits lobby options to the seats, for options that depend on who is there (e.g. crews).
+   * Called when seats or options change; `reshuffle` asks for a fresh random deal.
+   */
+  lobbyOptions?(
+    options: Options,
+    players: readonly SeatInfo[],
+    rng: Rng,
+    reshuffle: boolean,
+  ): Options;
+}
+
+/**
+ * Engines have no clock. The room sends `tick` with its own time: once as soon as a timer starts,
+ * which sets the deadline, and again when the deadline passes.
+ */
+export interface GameClock<State, Action> {
+  /** The running timer, or null when nothing is timed. `seq` changes with every new timer. */
+  timer(state: State): { seq: number; deadline: number | null } | null;
+  /** The room's tick at `now`, sent as `playerId`, which is never a seat. */
+  tick(now: number): PlayerAction<Action>;
 }
 
 /** A game module with its types erased, as the room system holds it. */

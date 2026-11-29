@@ -25,15 +25,15 @@ describe('abuse limits', () => {
     ]);
   });
 
-  it('rate limits join attempts after 30 a minute, so codes cannot be guessed quickly', async () => {
+  it('rate limits join attempts after 100 a minute, so codes cannot be guessed quickly', async () => {
     server = await startTestServer({ devTools: false });
     const phone = await server.client();
     const code = ROOM_CODE_ALPHABET.slice(0, ROOM_CODE_LENGTH);
     const results = [];
-    for (let i = 0; i < 31; i++) {
+    for (let i = 0; i < 101; i++) {
       results.push(errorCode(await phone.emitWithAck('room:join', { code, name: `P${i}` })));
     }
-    expect(results.slice(0, 30)).toEqual(Array(30).fill('room_not_found'));
-    expect(results[30]).toBe('rate_limited');
+    expect(results.slice(0, 100)).toEqual(Array(100).fill('room_not_found'));
+    expect(results[100]).toBe('rate_limited');
   });
 });

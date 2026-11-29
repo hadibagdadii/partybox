@@ -42,6 +42,7 @@ COPY --from=build /app/packages/shared/dist packages/shared/dist
 COPY --from=build /app/packages/games/diwan/dist packages/games/diwan/dist
 COPY --from=build /app/packages/games/diwan/LICENSE packages/games/diwan/LICENSE
 COPY --from=build /app/packages/games/cambio/dist packages/games/cambio/dist
+COPY --from=build /app/packages/games/timecrew/dist packages/games/timecrew/dist
 COPY --from=build /app/packages/games/tap-race/dist packages/games/tap-race/dist
 
 USER node

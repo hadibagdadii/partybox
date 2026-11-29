@@ -3,6 +3,7 @@ import {
   createRoomSchema,
   emptySchema,
   gameActionSchema,
+  hideAnswerSchema,
   joinRoomSchema,
   kickSchema,
   resumeHostSchema,
@@ -24,6 +25,7 @@ import { hashIp, silentLogger, type Logger } from './logger.js';
 import { RateLimiter } from './rate-limit.js';
 import { botStrategies } from './bots/strategies.js';
 import { BotRunner } from './rooms/bot-runner.js';
+import { ClockRunner } from './rooms/clock-runner.js';
 import { AWAY_LONG_MS, type RoomService } from './rooms/room-service.js';
 
 export interface SocketData {
@@ -40,6 +42,8 @@ export interface SocketOptions {
   devTools: boolean;
   /** Bot timing and seed; tests set the delays to 0. */
   bots?: ServerConfig['bots'];
+  /** Test hooks; only honoured with dev tools. */
+  test?: ServerConfig['test'];
   /** Per-IP limits on creating and joining rooms. */
   limits?: ServerConfig['limits'];
   /** Proxies in front of the server whose X-Forwarded-For entries are trusted. */
@@ -120,7 +124,16 @@ export function registerSocketHandlers(
       })
     : null;
 
-  /** Hosts get the public projection; each phone gets only its own. Then bots get their turn. */
+  const clock = new ClockRunner({
+    rooms,
+    scale: options.devTools ? options.test?.clockScale : undefined,
+    onChange: (code) => broadcast(code),
+  });
+
+  /**
+   * Hosts get the public projection; each phone gets only its own. Then the game timer is armed
+   * and bots get their turn.
+   */
   const broadcast = (code: string) => {
     const hostView = rooms.hostView(code);
     if (hostView) io.to(hostChannel(code)).emit('host:view', hostView);
@@ -128,6 +141,7 @@ export function registerSocketHandlers(
       const view = rooms.playerView(code, playerId);
       if (view) io.to(playerChannel(code, playerId)).emit('player:view', view);
     }
+    clock.sync(code);
     bots?.sync(code);
   };
 
@@ -324,6 +338,17 @@ export function registerSocketHandlers(
       });
     });
 
+    socket.on('game:hide', (payload, ack) => {
+      const input = parse(hideAnswerSchema, payload);
+      if (!input) return replier(ack)(invalidPayload);
+      asHost(socket, ack, (code) => rooms.hideAnswer(code, input.answerId));
+    });
+
+    socket.on('room:reshuffle', (payload, ack) => {
+      if (!parse(emptySchema, payload)) return replier(ack)(invalidPayload);
+      asHost(socket, ack, (code) => rooms.reshuffle(code));
+    });
+
     socket.on('tutorial:start', (payload, ack) => {
       if (!parse(emptySchema, payload)) return replier(ack)(invalidPayload);
       asPlayer(socket, ack, (code, playerId) => rooms.startTutorial(code, playerId));
@@ -386,6 +411,7 @@ export function registerSocketHandlers(
 
   return {
     cancelRoom: (code) => {
+      clock.cancel(code);
       bots?.cancel(code);
       for (const [key, timer] of awayTimers) {
         if (key.startsWith(`player:${code}:`)) {
@@ -403,6 +429,7 @@ export function registerSocketHandlers(
       io.emit('server:shutdown');
     },
     close: () => {
+      clock.cancelAll();
       bots?.cancelAll();
       for (const timer of awayTimers.values()) clearTimeout(timer);
       awayTimers.clear();

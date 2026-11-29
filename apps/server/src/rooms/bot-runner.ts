@@ -145,7 +145,10 @@ export class BotRunner {
     // The game may have moved on since this timer was set; act on the state as it is now.
     const turn = this.rooms.botTurns(code).find((t) => t.botId === botId);
     if (!turn) return;
-    const action = turn.actions[this.rng.int(turn.actions.length)];
+    const strategy = this.strategies.get(turn.gameId);
+    const action = strategy?.turn
+      ? strategy.turn(this.rooms.playerView(code, botId)?.game, turn.actions, this.rng)
+      : turn.actions[this.rng.int(turn.actions.length)];
     const result = this.rooms.act(code, botId, action);
     if (result.ok) this.onChange(code);
     else this.sync(code);

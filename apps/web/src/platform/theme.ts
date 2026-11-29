@@ -1,5 +1,7 @@
 import { cambioModule, theme as cambio } from '@partybox/cambio';
 import { diwanModule, theme as diwan } from '@partybox/diwan';
+// The client entry: the package root holds prompts and their answers.
+import { MAX_PLAYERS, MIN_PLAYERS, theme as timecrew } from '@partybox/timecrew/client';
 
 export interface GameListing {
   id: string;
@@ -23,6 +25,12 @@ export const games: readonly GameListing[] = [
     name: cambioModule.displayName,
     players: players(cambioModule.minPlayers, cambioModule.maxPlayers),
     pitch: cambio.tagline,
+  },
+  {
+    id: 'timecrew',
+    name: timecrew.title,
+    players: players(MIN_PLAYERS, MAX_PLAYERS),
+    pitch: timecrew.tagline,
   },
 ];
 

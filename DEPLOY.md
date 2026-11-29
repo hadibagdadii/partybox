@@ -70,6 +70,7 @@ Optional:
 | ------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `JOIN_DISPLAY_URL` | a short address you control | The TV lobby shows "Or go to `<JOIN_DISPLAY_URL>` and enter `<CODE>`" next to the QR code. Unset, it shows the full `/play?code=` URL instead.                            |
 | `ENABLE_CAMBIO`    | `true`                      | Offers Cambio in the TV's game picker and lists it on the landing page. Unset or `false`, only Diwan is offered. Read at runtime: saving it redeploys, no rebuild needed. |
+| `ENABLE_TIMECREW`  | `true`                      | Offers Time Repair Crew (3 to 20 players, plain screens for now) in the picker and on the landing page. Unset or `false`, it is hidden.                                   |
 
 `JOIN_DISPLAY_URL` is display text only, read by the server at runtime (no rebuild needed; saving it redeploys). Point it at something that redirects to this service, such as a custom domain or a short link. The QR code never uses it: it always encodes the page's own origin, so it works on Render, the laptop tunnel, and dev alike.
 
@@ -119,6 +120,7 @@ Service → **Variables**:
 | `CLIENT_IP_HEADER` | unset                                     | Optional. A header a proxy overwrites with the client IP (e.g. `cf-connecting-ip`). Wins over `TRUST_PROXY_HOPS`.                    |
 | `JOIN_DISPLAY_URL` | unset                                     | Optional. Short address the TV lobby shows as text next to the QR code. See [Render free tier](#render-free-tier).                   |
 | `ENABLE_CAMBIO`    | unset                                     | Optional. `true` offers Cambio in the TV's game picker and on the landing page; unset or `false` offers only Diwan. Read at runtime. |
+| `ENABLE_TIMECREW`  | unset                                     | Optional. `true` offers Time Repair Crew in the picker and on the landing page; unset or `false` hides it.                           |
 
 Don't set `PORT`: Railway injects it and the server listens on it. Don't set `BOT_MIN_DELAY_MS` / `BOT_MAX_DELAY_MS`: they're ignored in production anyway.
 
@@ -158,16 +160,16 @@ Logs are one JSON line per event, with `level`, `message`, and fields. They neve
 - Dashboard: service → **Deployments** → a deployment → **View Logs** (or **Observability → Logs**). Search for a message such as `game_ended`, or filter on a field, e.g. `@code:ABCD` or `@level:warn`.
 - CLI: `npm i -g @railway/cli`, then `railway login`, `railway link`, `railway logs`.
 
-| message                              | Meaning                                                                                    |
-| ------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `server_started`                     | Up and listening; shows port and env. `devTools` must be `false`.                          |
-| `room_created`                       | Room code, game, and `ipHash` of the creator.                                              |
-| `game_started` / `game_ended`        | Room code, player count / winning team (`winner: null, endedBy: host` if the TV ended it). |
-| `rate_limit_hit`                     | Someone hit 10 rooms per 10 min, or 30 join attempts per minute.                           |
-| `room_cap_hit`                       | `MAX_ROOMS` or `MAX_ROOMS_PER_IP` reached.                                                 |
-| `rooms_expired`                      | Rooms idle for 2 hours were removed.                                                       |
-| `server_stopping` / `server_stopped` | Clean shutdown on redeploy.                                                                |
-| `error`                              | Something threw; includes the error and stack.                                             |
+| message                              | Meaning                                                                                                     |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `server_started`                     | Up and listening; shows port and env. `devTools` must be `false`.                                           |
+| `room_created`                       | Room code, game, and `ipHash` of the creator.                                                               |
+| `game_started` / `game_ended`        | Room code, player count / winning team (`winner: null, endedBy: host` if the TV ended it).                  |
+| `rate_limit_hit`                     | Someone hit 10 rooms per 10 min, or 100 join attempts per minute (a full table of 20 phones shares one IP). |
+| `room_cap_hit`                       | `MAX_ROOMS` or `MAX_ROOMS_PER_IP` reached.                                                                  |
+| `rooms_expired`                      | Rooms idle for 2 hours were removed.                                                                        |
+| `server_stopping` / `server_stopped` | Clean shutdown on redeploy.                                                                                 |
+| `error`                              | Something threw; includes the error and stack.                                                              |
 
 ## Game night checklist
 

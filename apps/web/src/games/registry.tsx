@@ -18,6 +18,10 @@ import { TutorialPhone } from './diwan/tutorial/TutorialPhone';
 import { TutorialTv } from './diwan/tutorial/TutorialTv';
 import type { OptionField } from './options';
 import { TapRaceHost, TapRacePlayer } from './tap-race/TapRace';
+import { TimecrewDebugHost } from './timecrew/TimecrewDebugHost';
+import { TimecrewDebugPlayer } from './timecrew/TimecrewDebugPlayer';
+import { TimecrewLobbyExtras } from './timecrew/TimecrewLobbyExtras';
+import { timecrewOptionFields } from './timecrew/options';
 
 export interface HostScreenProps {
   room: LobbyView;
@@ -27,6 +31,8 @@ export interface HostScreenProps {
   newRoom?: () => void;
   /** Ends the game for everyone without revealing anything; back to the lobby. */
   endGame?: () => void;
+  /** Takes a player's answer off the TV, for games that allow it. */
+  hideAnswer?: (answerId: string) => void;
 }
 
 /** The server's answer to an action. */
@@ -35,6 +41,12 @@ export type ActResult = { ok: true } | { ok: false; error: { code: string; messa
 export interface ActOptions {
   /** The screen shows its own message if this fails, so the generic error toast stays hidden. */
   quiet?: boolean;
+}
+
+export interface LobbyExtrasProps {
+  room: LobbyView;
+  /** Asks the server to deal the lobby's random parts again. */
+  reshuffle: () => void;
 }
 
 export interface PlayerScreenProps {
@@ -76,7 +88,7 @@ export interface GameScreens {
   /** The Host screen owns the whole viewport: no generic header, waiting list, or buttons. */
   hostFullScreen?: boolean;
   /** Extra controls on the generic host lobby (e.g. enabling narration). */
-  HostLobbyExtras?: ComponentType;
+  HostLobbyExtras?: ComponentType<LobbyExtrasProps>;
   Player: ComponentType<PlayerScreenProps>;
   /** Plain-text phone screen, shown in dev with ?debug=1. */
   Debug?: ComponentType<PlayerScreenProps>;
@@ -116,6 +128,15 @@ export const gameScreens: Record<string, GameScreens> = {
     options: cambioOptionFields,
     HostTutorial: CambioTutorialTv,
     Tutorial: CambioTutorialPhone,
+  },
+  // The plain screens are all Time Repair Crew has for now; ?debug=1 keeps reaching them later.
+  timecrew: {
+    Host: TimecrewDebugHost,
+    HostDebug: TimecrewDebugHost,
+    HostLobbyExtras: TimecrewLobbyExtras,
+    Player: TimecrewDebugPlayer,
+    Debug: TimecrewDebugPlayer,
+    options: timecrewOptionFields,
   },
   'tap-race': { Host: TapRaceHost, Player: TapRacePlayer },
 };

@@ -181,7 +181,7 @@ describe('RoomService games', () => {
       setup('tap-race', true)
         .rooms.availableGames()
         .map((g) => g.id),
-    ).toEqual(['diwan', 'cambio', 'tap-race']);
+    ).toEqual(['diwan', 'cambio', 'timecrew', 'tap-race']);
   });
 
   it('switches games in the lobby only', () => {
@@ -490,7 +490,7 @@ describe('RoomService VIP-only actions', () => {
         const actions = (
           rooms.playerView(code, id)?.game as { legalActions: { type: string }[] }
         ).legalActions.filter((a) => a.type !== 'snap' && a.type !== 'continue');
-        if (actions.length > 0) pending.push({ botId: id, actions });
+        if (actions.length > 0) pending.push({ gameId: 'any', botId: id, actions });
       }
       const turn = pending[0];
       if (!turn) throw new Error('Nobody can move');
@@ -528,5 +528,64 @@ describe('RoomService VIP-only actions', () => {
     expect(turns.every((t) => t.actions.length === 1)).toBe(true);
     ok(rooms.act(code, turns[0]!.botId, turns[0]!.actions[0]));
     expect(rooms.hostView(code)?.game).toMatchObject({ round: 2 });
+  });
+});
+
+describe('RoomService game timers and options', () => {
+  it('does not count a timer tick as room activity', () => {
+    let now = 0;
+    const store = new MemoryRoomStore(1000, () => now);
+    const rooms = new RoomService({
+      store,
+      games: createGameRegistry({ devTools: true }),
+      defaultGameId: DEFAULT_GAME_ID,
+      now: () => now,
+    });
+    const { code } = ok(rooms.createRoom('timecrew'));
+    for (let i = 0; i < 3; i++) ok(rooms.addBot(code));
+    ok(rooms.devStart(code));
+    const timer = rooms.clockTimer(code)!;
+    expect(timer.deadline).toBeGreaterThan(0);
+    now = 900;
+    rooms.tick(code, timer.deadline);
+    now = 1001;
+    expect(rooms.sweepIdle()).toEqual([code]);
+  });
+
+  it('keeps used prompts for the next game after End game', () => {
+    const store = new MemoryRoomStore();
+    const rooms = new RoomService({
+      store,
+      games: createGameRegistry({ devTools: true }),
+      defaultGameId: DEFAULT_GAME_ID,
+    });
+    const { code } = ok(rooms.createRoom('timecrew'));
+    for (let i = 0; i < 3; i++) ok(rooms.addBot(code));
+    ok(rooms.devStart(code));
+    const state = () => store.get(code)!.game!.state as { phase: string; usedPromptIds: string[] };
+    for (let i = 0; state().usedPromptIds.length === 0; i++) {
+      expect(i).toBeLessThan(50);
+      rooms.tick(code, rooms.clockTimer(code)!.deadline);
+    }
+    const used = [...state().usedPromptIds];
+    ok(rooms.endGame(code));
+    expect(rooms.clockTimer(code)).toBeNull();
+    ok(rooms.devStart(code));
+    expect(state().usedPromptIds).toEqual(used);
+  });
+
+  it('leaves other games without reshuffling or hiding', () => {
+    const { rooms, code } = setup('diwan');
+    expect(errorCode(rooms.reshuffle(code))).toBe('invalid_options');
+    for (let i = 0; i < 5; i++) ok(rooms.addBot(code));
+    ok(rooms.devStart(code));
+    expect(errorCode(rooms.hideAnswer(code, 'a1'))).toBe('invalid_action');
+    expect(rooms.clockTimer(code)).toBeNull();
+    expect(rooms.availableGames().map((g) => [g.id, g.maxPlayers])).toEqual([
+      ['diwan', 10],
+      ['cambio', 12],
+      ['timecrew', 20],
+      ['tap-race', expect.any(Number)],
+    ]);
   });
 });

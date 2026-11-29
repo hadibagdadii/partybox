@@ -12,6 +12,7 @@ const room = (code: string): Room => ({
   vipId: null,
   game: null,
   options: new Map(),
+  carried: new Map(),
   rng: createRng(1),
   tutorial: null,
   removedTokens: new Set(),

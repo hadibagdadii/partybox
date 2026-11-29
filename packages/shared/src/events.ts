@@ -46,6 +46,9 @@ export type GameActionPayload = z.input<typeof gameActionSchema>;
 export const emptySchema = z.object({}).strict();
 export type EmptyPayload = z.input<typeof emptySchema>;
 
+export const hideAnswerSchema = z.object({ answerId: z.string().min(1).max(64) }).strict();
+export type HideAnswerPayload = z.input<typeof hideAnswerSchema>;
+
 export const tutorialStepSchema = z.object({ dir: z.enum(['next', 'back']) }).strict();
 export type TutorialStepPayload = z.input<typeof tutorialStepSchema>;
 
@@ -165,6 +168,10 @@ export interface ClientToServerEvents {
   'game:playAgain': (payload: EmptyPayload, ack: Ack) => void;
   /** Host: ends the game for everyone, roles unrevealed, back to the lobby. */
   'game:end': (payload: EmptyPayload, ack: Ack) => void;
+  /** Host: takes a player's answer off the TV, for games that allow it. */
+  'game:hide': (payload: HideAnswerPayload, ack: Ack) => void;
+  /** Host, in the lobby: deals the crews again. */
+  'room:reshuffle': (payload: EmptyPayload, ack: Ack) => void;
   'tutorial:start': (payload: EmptyPayload, ack: Ack) => void;
   'tutorial:step': (payload: TutorialStepPayload, ack: Ack) => void;
   /** Skips the rest of the tutorial and starts the game. */

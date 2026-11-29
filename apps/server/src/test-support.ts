@@ -29,6 +29,7 @@ export function testConfig(overrides: Partial<ServerConfig> = {}): ServerConfig 
     devTools: true,
     // Production-like servers keep Cambio off unless a test turns it on.
     enableCambio: overrides.devTools ?? true,
+    enableTimecrew: overrides.devTools ?? true,
     bots: undefined,
     allowedOrigin: undefined,
     joinDisplayUrl: undefined,

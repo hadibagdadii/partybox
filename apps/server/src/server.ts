@@ -1,5 +1,6 @@
 import type { IncomingMessage } from 'node:http';
 import { createServer, type Server as HttpServer } from 'node:http';
+import { createRng } from '@partybox/shared';
 import type { AddressInfo } from 'node:net';
 import { Server } from 'socket.io';
 import { createApp } from './app.js';
@@ -51,6 +52,7 @@ export function createPartyboxServer(
   const games = createGameRegistry({
     devTools: config.devTools,
     enableCambio: config.enableCambio,
+    enableTimecrew: config.enableTimecrew,
   });
   const app = createApp({
     webDist: config.webDist,
@@ -72,7 +74,10 @@ export function createPartyboxServer(
       : {}),
   });
 
+  const seed = config.devTools ? config.test?.seed : undefined;
+  const seeded = seed === undefined ? undefined : createRng(seed);
   const rooms = new RoomService({
+    ...(seeded ? { randInt: (n: number) => seeded.int(n) } : {}),
     store,
     games,
     defaultGameId: DEFAULT_GAME_ID,
@@ -84,6 +89,7 @@ export function createPartyboxServer(
   const sockets = registerSocketHandlers(io, rooms, {
     devTools: config.devTools,
     bots: config.devTools ? config.bots : undefined,
+    test: config.devTools ? config.test : undefined,
     limits: config.limits,
     trustProxyHops: config.trustProxyHops,
     clientIpHeader: config.clientIpHeader,

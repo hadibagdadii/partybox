@@ -41,6 +41,22 @@ describe('production server', () => {
     });
   });
 
+  it('offers Time Repair Crew only once ENABLE_TIMECREW turns it on', async () => {
+    const on = await startProd({ ENABLE_TIMECREW: 'true' });
+    expect(await (await fetch(`${on.url}/api/config`)).json()).toMatchObject({
+      games: ['diwan', 'timecrew'],
+    });
+    const tv = await on.client();
+    const log = record(tv);
+    await ok(tv.emitWithAck('room:create', { gameId: 'timecrew' }));
+    await until(() => log.host.length > 0);
+    expect(log.host.at(-1)!.room.maxPlayers).toBe(20);
+    // Diwan's limit does not move with it.
+    expect(log.host.at(-1)!.games.find((g) => g.id === 'diwan')).toMatchObject({
+      maxPlayers: 10,
+    });
+  });
+
   it('serves the favicon as an SVG, not the SPA shell', async () => {
     const s = await startProd();
     const res = await fetch(`${s.url}/favicon.svg`);

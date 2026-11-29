@@ -6,6 +6,7 @@ import {
   type ErrorCode,
   type GameOption,
   type HostViewMessage,
+  type PlayerAction,
   type PlayerViewMessage,
 } from '@partybox/shared';
 import { randomInt, randomUUID } from 'node:crypto';
@@ -18,6 +19,7 @@ import { buildHostView, buildPlayerView, maySend, roomOptions } from './views.js
 /** A bot seat the game is waiting on, with every action it may take on its turn. */
 export interface BotTurn {
   botId: string;
+  gameId: string;
   actions: unknown[];
 }
 
@@ -28,7 +30,7 @@ export interface RoomServiceOptions {
   /** Integer in [0, n). Used for room codes and game seeds. */
   randInt?: (maxExclusive: number) => number;
   newId?: () => string;
-  /** Clock for the away flag. */
+  /** Clock for the away flag and game timers. */
   now?: () => number;
   /** Rooms allowed at once, across everyone. */
   maxRooms?: number;
@@ -47,6 +49,15 @@ export interface BotSeat {
   botId: string;
   gameId: string;
 }
+
+/** A game's running timer, with its deadline already set. */
+export interface ClockTimer {
+  seq: number;
+  deadline: number;
+}
+
+/** More follow-up moves than any one change could need; reaching it means a game is looping. */
+const MAX_SETTLE_STEPS = 500;
 
 export const DEFAULT_MAX_ROOMS = 200;
 export const DEFAULT_MAX_ROOMS_PER_OWNER = 3;
@@ -120,6 +131,7 @@ export class RoomService {
       vipId: null,
       game: null,
       options: new Map(),
+      carried: new Map(),
       rng: createRng(this.randInt(2 ** 31)),
       tutorial: null,
       removedTokens: new Set(),
@@ -141,6 +153,7 @@ export class RoomService {
       return fail('room_full', `${game.displayName} allows at most ${game.maxPlayers} players`);
     }
     room.gameId = gameId;
+    this.fitOptions(room);
     this.store.save(room);
     return { ok: true };
   }
@@ -158,6 +171,21 @@ export class RoomService {
     const parsed = game.optionsSchema.safeParse({ ...current, ...patch });
     if (!parsed.success) return fail('invalid_options', 'Those options are not valid');
     room.options.set(game.id, parsed.data as Record<string, unknown>);
+    this.fitOptions(room);
+    this.store.save(room);
+    return { ok: true };
+  }
+
+  /** Host asks for a fresh deal of whatever the game deals in the lobby (e.g. crews). */
+  reshuffle(code: string): AckResult {
+    const room = this.store.get(code);
+    if (!room) return roomNotFound();
+    if (room.phase !== 'lobby') return fail('wrong_phase', 'Options can only change in the lobby');
+    const game = this.gameFor(room);
+    if (!game.lobbyOptions) {
+      return fail('invalid_options', `${game.displayName} has nothing to reshuffle`);
+    }
+    this.fitOptions(room, true);
     this.store.save(room);
     return { ok: true };
   }
@@ -252,7 +280,14 @@ export class RoomService {
     }
     const rng = createRng(room.rng.int(2 ** 31));
     const seats = room.seats.map((s) => ({ id: s.id, name: s.name }));
-    const options = roomOptions(room, game) ?? undefined;
+    const current = roomOptions(room, game);
+    let options: unknown = undefined;
+    if (current) {
+      options = { ...current, ...room.carried.get(game.id) };
+      // Setup throws on bad options; turn that into an answer instead.
+      const parsed = game.optionsSchema!.safeParse(options);
+      if (!parsed.success) return fail('invalid_options', 'Those options are not valid');
+    }
     room.game = { state: game.createInitialState(seats, rng, options), rng };
     room.phase = 'playing';
     room.tutorial = null;
@@ -261,6 +296,7 @@ export class RoomService {
       { code: room.code, gameId: room.gameId, players: seats.length },
       'game_started',
     );
+    this.settle(room, game);
     return { ok: true };
   }
 
@@ -314,16 +350,52 @@ export class RoomService {
       return fail('not_vip', 'Only the VIP can do that');
     }
 
-    const result = game.reduce(room.game.state, { playerId, action: parsed.data }, room.game.rng);
-    if (!result.ok) return { ok: false, error: result.error };
-    room.game.state = result.state;
-    if (game.isOver(result.state)) {
-      room.phase = 'over';
-      const winner = game.winnerTeam?.(result.state) ?? null;
-      this.logger.info({ code, gameId: room.gameId, winner }, 'game_ended');
-    }
+    const result = this.apply(room, game, { playerId, action: parsed.data });
+    if (!result.ok) return result;
+    this.settle(room, game);
     this.store.save(room);
     return { ok: true };
+  }
+
+  /** Host takes an answer off the TV. The game decides whether that answer can go. */
+  hideAnswer(code: string, answerId: string): AckResult {
+    const room = this.store.get(code);
+    if (!room) return roomNotFound();
+    if (room.phase !== 'playing' || !room.game) {
+      return fail('wrong_phase', 'There is no game in progress');
+    }
+    const game = this.gameFor(room);
+    if (!game.hideAnswer) {
+      return fail('invalid_action', `${game.displayName} has no answers to hide`);
+    }
+    const result = this.apply(room, game, game.hideAnswer(answerId));
+    if (!result.ok) return result;
+    this.settle(room, game);
+    this.store.save(room);
+    return { ok: true };
+  }
+
+  /** The running game timer, or null when nothing is waiting on the clock. */
+  clockTimer(code: string): ClockTimer | null {
+    const room = this.store.get(code);
+    if (!room || room.phase !== 'playing' || !room.game) return null;
+    const timer = this.gameFor(room).clock?.timer(room.game.state);
+    return timer && timer.deadline !== null ? { seq: timer.seq, deadline: timer.deadline } : null;
+  }
+
+  /** Tells the game the time is `now`. Returns whether the game moved on. */
+  tick(code: string, now: number): boolean {
+    const room = this.store.get(code);
+    if (!room || room.phase !== 'playing' || !room.game) return false;
+    const game = this.gameFor(room);
+    if (!game.clock) return false;
+    const seq = game.clock.timer(room.game.state)?.seq;
+    const result = this.apply(room, game, game.clock.tick(now));
+    if (!result.ok) return false;
+    const moved = game.clock.timer(room.game.state)?.seq !== seq;
+    this.settle(room, game);
+    this.store.save(room, { touch: false });
+    return moved;
   }
 
   /** VIP sends everyone back to the lobby after a game ends. */
@@ -393,6 +465,55 @@ export class RoomService {
     return { ok: true };
   }
 
+  /** One move into the game's reducer; the caller settles and saves. */
+  private apply(room: Room, game: AnyGameModule, move: PlayerAction<unknown>): AckResult {
+    const result = game.reduce(room.game!.state, move, room.game!.rng);
+    if (!result.ok) return { ok: false, error: result.error };
+    room.game!.state = result.state;
+    return { ok: true };
+  }
+
+  /**
+   * Everything the room owes a game after a change, done before any view is built: the first tick
+   * of a new timer (so views carry its deadline), moves for players with no choice left, the
+   * options to carry into the next game, and the end of the game.
+   */
+  private settle(room: Room, game: AnyGameModule): void {
+    if (!room.game) return;
+    for (let step = 0; !game.isOver(room.game.state); step++) {
+      if (step === MAX_SETTLE_STEPS) throw new Error(`Room ${room.code} game does not settle`);
+      const timer = game.clock?.timer(room.game.state);
+      const move =
+        timer && timer.deadline === null
+          ? game.clock!.tick(this.now())
+          : game.autoActions?.(room.game.state)[0];
+      if (!move) break;
+      const result = this.apply(room, game, move);
+      if (!result.ok) {
+        this.logger.error({ code: room.code, error: result.error }, 'error');
+        break;
+      }
+    }
+    const carried = game.carryOptions?.(room.game.state);
+    if (carried) room.carried.set(game.id, carried as Record<string, unknown>);
+    if (room.phase === 'playing' && game.isOver(room.game.state)) {
+      room.phase = 'over';
+      const winner = game.winnerTeam?.(room.game.state) ?? null;
+      this.logger.info({ code: room.code, gameId: room.gameId, winner }, 'game_ended');
+    }
+  }
+
+  /** Keeps options that depend on the seats (e.g. crews) matching them. */
+  private fitOptions(room: Room, reshuffle = false): void {
+    const game = this.gameFor(room);
+    if (!game.lobbyOptions) return;
+    const current = roomOptions(room, game);
+    if (!current) return;
+    const seats = room.seats.map((s) => ({ id: s.id, name: s.name }));
+    const next = game.lobbyOptions(current, seats, room.rng, reshuffle);
+    room.options.set(game.id, next as Record<string, unknown>);
+  }
+
   /** Bots the game is waiting on. Humans are never acted for, connected or not. */
   botTurns(code: string): BotTurn[] {
     const room = this.store.get(code);
@@ -406,6 +527,7 @@ export class RoomService {
       .filter((s) => s.isBot && waiting.has(s.id))
       .map((s) => ({
         botId: s.id,
+        gameId: room.gameId,
         actions: (game.legalActions?.(state, s.id) ?? []).filter(
           (a) => isTurn(a) && maySend(room, game, s.id, a),
         ),
@@ -459,6 +581,7 @@ export class RoomService {
     room.seats = room.seats.filter((s) => s.id !== playerId);
     if (!seat.isBot) room.removedTokens.add(seat.token);
     if (room.vipId === playerId) room.vipId = room.seats.find((s) => !s.isBot)?.id ?? null;
+    this.fitOptions(room);
     this.store.save(room);
   }
 
@@ -473,6 +596,7 @@ export class RoomService {
     };
     room.seats.push(seat);
     if (!isBot && room.vipId === null) room.vipId = seat.id;
+    this.fitOptions(room);
     this.store.save(room);
     return seat;
   }

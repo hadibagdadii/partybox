@@ -31,3 +31,6 @@ services:
       # Offers Cambio in the game picker and on the landing page. Off unless set to true.
       - key: ENABLE_CAMBIO
         sync: false
+      # Offers Time Repair Crew in the game picker and on the landing page. Off unless set to true.
+      - key: ENABLE_TIMECREW
+        sync: false

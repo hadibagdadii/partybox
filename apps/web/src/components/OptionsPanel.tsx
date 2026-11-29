@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { OptionField } from '../games/options';
+import type { ChoiceConfirm, OptionField } from '../games/options';
 
 export interface OptionsPanelProps {
   fields: OptionField[];
@@ -45,24 +45,7 @@ function Control({
   const labelledBy = `option-${field.key}`;
   switch (field.kind) {
     case 'choice':
-      return (
-        <div role="radiogroup" aria-labelledby={labelledBy} className="flex gap-2">
-          {field.choices.map((c) => (
-            <button
-              key={c.value}
-              type="button"
-              role="radio"
-              aria-checked={value === c.value}
-              onClick={() => onChange({ [field.key]: c.value })}
-              className={`rounded-xl px-5 py-2 text-xl ${
-                value === c.value ? 'bg-amber-500 text-slate-950' : 'bg-slate-800'
-              }`}
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
-      );
+      return <ChoiceControl field={field} value={value} onChange={onChange} />;
     case 'boolean':
       return (
         <button
@@ -81,6 +64,68 @@ function Control({
     case 'integer':
       return <IntegerControl field={field} value={value} onChange={onChange} />;
   }
+}
+
+function ChoiceControl({
+  field,
+  value,
+  onChange,
+}: {
+  field: Extract<OptionField, { kind: 'choice' }>;
+  value: unknown;
+  onChange: (patch: Record<string, unknown>) => void;
+}) {
+  const [asking, setAsking] = useState<ChoiceConfirm | null>(null);
+  return (
+    <div className="flex flex-col items-end gap-3">
+      <div role="radiogroup" aria-labelledby={`option-${field.key}`} className="flex gap-2">
+        {field.choices.map((c) => (
+          <button
+            key={c.value}
+            type="button"
+            role="radio"
+            aria-checked={value === c.value}
+            onClick={() => {
+              if (c.confirm && value !== c.value) return setAsking(c.confirm);
+              setAsking(null);
+              onChange({ [field.key]: c.value });
+            }}
+            className={`rounded-xl px-5 py-2 text-xl ${
+              value === c.value ? 'bg-amber-500 text-slate-950' : 'bg-slate-800'
+            }`}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+      {asking && (
+        <div
+          role="alertdialog"
+          aria-label={asking.message}
+          className="flex flex-wrap items-center justify-end gap-3 text-xl"
+        >
+          <span>{asking.message}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setAsking(null);
+              onChange(asking.patch);
+            }}
+            className="min-h-12 rounded-xl bg-amber-500 px-5 font-semibold text-slate-950"
+          >
+            {asking.yes}
+          </button>
+          <button
+            type="button"
+            onClick={() => setAsking(null)}
+            className="min-h-12 rounded-xl bg-slate-800 px-5"
+          >
+            {asking.no}
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function IntegerControl({

@@ -6,8 +6,11 @@ export const ROOM_IDLE_TTL_MS = 2 * 60 * 60 * 1000;
 export interface RoomStore {
   get(code: string): Room | undefined;
   has(code: string): boolean;
-  /** Saves the room and marks it active now. */
-  save(room: Room): void;
+  /**
+   * Saves the room and marks it active now. `touch: false` saves without counting as activity,
+   * for changes nobody made, such as a game timer running out.
+   */
+  save(room: Room, options?: { touch?: boolean }): void;
   delete(code: string): void;
   /** Every live room, for counting against the room caps. */
   all(): Iterable<Room>;
@@ -31,8 +34,9 @@ export class MemoryRoomStore implements RoomStore {
     return this.rooms.has(code);
   }
 
-  save(room: Room): void {
-    this.rooms.set(room.code, { room, lastActiveAt: this.now() });
+  save(room: Room, { touch = true }: { touch?: boolean } = {}): void {
+    const previous = touch ? undefined : this.rooms.get(room.code)?.lastActiveAt;
+    this.rooms.set(room.code, { room, lastActiveAt: previous ?? this.now() });
   }
 
   delete(code: string): void {

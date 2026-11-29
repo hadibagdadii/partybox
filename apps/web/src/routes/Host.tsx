@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { JoinQr } from '../components/JoinQr';
 import { OptionsPanel } from '../components/OptionsPanel';
 import type { OptionField } from '../games/options';
-import { gameScreens } from '../games/registry';
+import { gameScreens, type LobbyExtrasProps } from '../games/registry';
 import { useJoinDisplayUrl } from '../lib/config';
 import { joinPath, joinUrl } from '../lib/room-code';
 import { getSocket, useConnected, useOnConnect } from '../lib/socket';
@@ -92,6 +92,13 @@ export function Host() {
     });
   };
 
+  const hideAnswer = (answerId: string) => {
+    setError(null);
+    socket.emit('game:hide', { answerId }, (result) => {
+      if (!result.ok) setError(result.error.message);
+    });
+  };
+
   const Tutorial =
     view.room.phase === 'lobby' && view.room.tutorial && !debug && screens?.HostTutorial;
   if (Tutorial) {
@@ -128,7 +135,7 @@ export function Host() {
             {view.room.code}
           </p>
           <WaitingOn room={view.room} ids={view.waitingOn} />
-          <GameHost room={view.room} game={view.game} endGame={endGame} />
+          <GameHost room={view.room} game={view.game} endGame={endGame} hideAnswer={hideAnswer} />
         </>
       )}
       <button
@@ -248,7 +255,7 @@ function Lobby({
 }: {
   room: LobbyView;
   games: GameOption[];
-  Extras?: ComponentType;
+  Extras?: ComponentType<LobbyExtrasProps>;
   optionFields?: OptionField[] | undefined;
 }) {
   const socket = getSocket();
@@ -285,6 +292,11 @@ function Lobby({
     socket.emit('room:setOptions', { options }, report);
   };
 
+  const reshuffle = () => {
+    setBotError(null);
+    socket.emit('room:reshuffle', {}, report);
+  };
+
   return (
     <>
       <JoinPanel code={room.code} />
@@ -313,7 +325,7 @@ function Lobby({
         {room.gameName} · {h.players(room.players.length, room.maxPlayers)} ·{' '}
         {missing > 0 ? h.needMore(missing) : h.waitingForVip}
       </p>
-      {Extras && <Extras />}
+      {Extras && <Extras room={room} reshuffle={reshuffle} />}
       {optionFields && room.options && (
         <OptionsPanel fields={optionFields} values={room.options} onChange={setOptions} />
       )}

@@ -228,3 +228,7 @@ Rulings for cases the design above leaves open. The engine and tests follow them
 54. Writing the truth is accepted like any answer, since refusing it would reveal it. It counts as finding the truth, its writer's phone looks like any other's, and their pick fools nobody.
 55. Score: 1 for each player fooled, plus 2 for finding the truth (a crew gets 2 times the share of its members who found it). Players fooled count toward Ghost Writer and as votes received. Picking counts as taking part, so a player who wrote nothing can still score.
 56. Hiding an option on the list works the same for the true one as for a fake: it leaves the list, its picks are refunded, and everyone is asked to finish again. Refusing would point at the truth.
+
+### Room
+
+57. The room finishes a ballot for players with nothing to vote on, but only once every player still waited on is in that position, in the same step as the last real vote. Finishing them sooner would list exactly those players as done (see note 30).

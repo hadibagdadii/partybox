@@ -27,4 +27,5 @@ export const colors = {
 export const gameAccents: Record<string, string> = {
   diwan: '#d9a441',
   cambio: '#2f8f6b',
+  timecrew: '#4fa3d1',
 };

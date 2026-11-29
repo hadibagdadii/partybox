@@ -46,7 +46,7 @@ describe('loadConfig', () => {
       joinDisplayUrl: undefined,
     });
     expect(config.limits.createRoom).toEqual({ max: 10, windowMs: 600_000 });
-    expect(config.limits.join).toEqual({ max: 30, windowMs: 60_000 });
+    expect(config.limits.join).toEqual({ max: 100, windowMs: 60_000 });
     expect(warnings).toEqual([]);
   });
 
@@ -106,5 +106,17 @@ describe('loadConfig', () => {
     const junk = prod('yes please');
     expect(junk.config.enableCambio).toBe(false);
     expect(junk.warnings).toEqual(['ENABLE_CAMBIO must be true or false; leaving it off']);
+  });
+
+  it('offers Time Repair Crew in dev, and in production only when ENABLE_TIMECREW turns it on', () => {
+    expect(loadConfig({}).config.enableTimecrew).toBe(true);
+    const prod = (value?: string) => loadConfig({ NODE_ENV: 'production', ENABLE_TIMECREW: value });
+    expect(prod().config.enableTimecrew).toBe(false);
+    expect(prod('false').config.enableTimecrew).toBe(false);
+    expect(prod('true').config.enableTimecrew).toBe(true);
+    expect(prod('true').config.enableCambio).toBe(false);
+    expect(prod('maybe').warnings).toEqual([
+      'ENABLE_TIMECREW must be true or false; leaving it off',
+    ]);
   });
 });
