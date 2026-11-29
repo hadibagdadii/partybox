@@ -201,7 +201,7 @@ Rulings for cases the design above leaves open. The engine and tests follow them
 
 ### Prompts
 
-39. A mission prompt comes from the anomaly's era or `any`. When every matching prompt has been used, that pool starts over. The `usedPromptIds` option carries used prompts into the next game; the room fills it when the game is registered.
+39. A mission prompt comes from the anomaly's era or `any`, never from a tier above the game's tone. The tier is drawn by weight: in a Spicy game 50% spicy, 30% cheeky, 20% family; in a Cheeky game 65% cheeky, 35% family; a Family game draws family only. Within the tier every unused prompt is equally likely. If the drawn tier is used up, the next milder tier is drawn instead; if it and every milder one are used up, the nearest stronger allowed tier is. Only when every allowed prompt has been used does the pool start over. The `usedPromptIds` option carries used prompts into the next game; the room fills it when the game is registered.
 
 ### Duels at scale
 

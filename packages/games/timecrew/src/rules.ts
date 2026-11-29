@@ -1,5 +1,5 @@
 /** Numbers from DESIGN.md. Times are milliseconds. */
-import type { GusCard, ItemId } from './ids.js';
+import type { GusCard, ItemId, Tone } from './ids.js';
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 20;
@@ -94,3 +94,10 @@ export const TIMES = {
   repairIdle: 8_000,
   audit: 6_000,
 } as const;
+
+/** How often each tier is drawn, out of 100, by the game's tone. */
+export const TIER_SHARES: Record<Tone, Partial<Record<Tone, number>>> = {
+  family: { family: 100 },
+  cheeky: { cheeky: 65, family: 35 },
+  spicy: { spicy: 50, cheeky: 30, family: 20 },
+};

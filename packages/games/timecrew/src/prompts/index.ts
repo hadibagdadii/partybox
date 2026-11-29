@@ -1,14 +1,14 @@
-/** The starter pack, enough to play test games. The full Family, Cheeky and Spicy packs come later. */
-import { anachronismHuntPrompts } from './anachronismHunt.js';
-import { breakingNewsPrompts } from './breakingNews.js';
-import { eraMashupPrompts } from './eraMashup.js';
-import { estimatePrompts } from './estimate.js';
-import { explainItToPrompts } from './explainItTo.js';
-import { fakeHistoryPrompts } from './fakeHistory.js';
-import { oneStarReviewPrompts } from './oneStarReview.js';
-import { realOrRemixPrompts } from './realOrRemix.js';
-import { showdownPrompts } from './showdown.js';
-import { timelineSortPrompts } from './timelineSort.js';
+/** Every hand-written prompt. PROMPTS.md says how they are written, FACTS.md where facts came from. */
+import { anachronismHuntPrompts } from './anachronismHunt/index.js';
+import { breakingNewsPrompts } from './breakingNews/index.js';
+import { eraMashupPrompts } from './eraMashup/index.js';
+import { estimatePrompts } from './estimate/index.js';
+import { explainItToPrompts } from './explainItTo/index.js';
+import { fakeHistoryPrompts } from './fakeHistory/index.js';
+import { oneStarReviewPrompts } from './oneStarReview/index.js';
+import { realOrRemixPrompts } from './realOrRemix/index.js';
+import { showdownPrompts } from './showdown/index.js';
+import { timelineSortPrompts } from './timelineSort/index.js';
 import type { Prompt } from './types.js';
 
 export const starterPrompts: readonly Prompt[] = [

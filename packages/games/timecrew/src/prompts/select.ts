@@ -1,6 +1,7 @@
 import type { Rng } from '@partybox/shared';
 import { TONES, type Era, type Tone } from '../ids.js';
 import { pick } from '../random.js';
+import { TIER_SHARES } from '../rules.js';
 import type { Prompt } from './types.js';
 
 export interface PromptQuery {
@@ -19,7 +20,24 @@ export function promptPool(prompts: readonly Prompt[], query: Omit<PromptQuery, 
   return fitting.length > 0 ? fitting : allowed;
 }
 
-/** A prompt nobody has seen; once a pool runs dry it starts over. */
+/** A tier drawn by the tone's weights. A Family game has nothing to draw. */
+function drawTier(tone: Tone, rng: Rng): Tone {
+  if (tone === 'family') return 'family';
+  let roll = rng.int(100);
+  for (const tier of TONES) {
+    roll -= TIER_SHARES[tone][tier] ?? 0;
+    if (roll < 0) return tier;
+  }
+  return tone;
+}
+
+/** Where to look, best first: the drawn tier, then milder ones, then stronger allowed ones. */
+function tierOrder(tier: Tone, tone: Tone): Tone[] {
+  const at = TONES.indexOf(tier);
+  return [...TONES.slice(0, at + 1).reverse(), ...TONES.slice(at + 1, TONES.indexOf(tone) + 1)];
+}
+
+/** A prompt nobody has seen; once every prompt in the pool has been used, it starts over. */
 export function selectPrompt(
   prompts: readonly Prompt[],
   query: PromptQuery,
@@ -28,12 +46,19 @@ export function selectPrompt(
   const pool = promptPool(prompts, query);
   if (pool.length === 0) throw new Error(`no prompts for ${query.game}`);
   let used = [...query.used];
-  let fresh = pool.filter((p) => !used.includes(p.id));
+  const seen = new Set(used);
+  let fresh = pool.filter((p) => !seen.has(p.id));
   if (fresh.length === 0) {
-    used = used.filter((id) => !pool.some((p) => p.id === id));
+    const ids = new Set(pool.map((p) => p.id));
+    used = used.filter((id) => !ids.has(id));
     fresh = pool;
   }
-  const prompt = pick(fresh, rng);
+  const order = tierOrder(drawTier(query.tone, rng), query.tone);
+  const tier = order.find((t) => fresh.some((p) => p.tier === t));
+  const prompt = pick(
+    fresh.filter((p) => p.tier === tier),
+    rng,
+  );
   used.push(prompt.id);
   return { prompt, used };
 }

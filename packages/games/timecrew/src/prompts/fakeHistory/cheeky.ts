@@ -1,0 +1,127 @@
+import { pack } from '../pack.js';
+
+export const cheeky = pack('fakeHistory', 'cheeky', [
+  [
+    'fh-egypt-2',
+    'egypt',
+    'Work records from ancient Egypt show a man skipping work because he was brewing ____.',
+    'beer',
+  ],
+  [
+    'fh-future-2',
+    'future',
+    'One of the first webcams was set up so researchers could keep an eye on a ____.',
+    'coffee pot',
+  ],
+  [
+    'fh-any-1',
+    'any',
+    'In 1518, people in Strasbourg could not stop ____, some of them for days on end.',
+    'dancing',
+  ],
+  [
+    'fh-egypt-40',
+    'egypt',
+    'Herodotus says that when a family dog died, Egyptians shaved their ____.',
+    'heads and whole bodies',
+  ],
+  [
+    'fh-egypt-41',
+    'egypt',
+    'An Egyptian work register from about 1250 BCE says one man skipped work because he was ____ with a friend.',
+    'drinking',
+  ],
+  [
+    'fh-egypt-42',
+    'egypt',
+    'After taking Egypt, Alexander the Great was crowned ____ at Memphis.',
+    'pharaoh',
+  ],
+  [
+    'fh-baghdad-40',
+    'baghdad',
+    "Many gadgets in the Banu Musa brothers' book were trick ____ to amuse party guests.",
+    'pouring vessels',
+  ],
+  [
+    'fh-medieval-40',
+    'medieval',
+    'Medieval England passed laws on how long the pointed tips of your ____ could be.',
+    'shoes',
+  ],
+  [
+    'fh-medieval-41',
+    'medieval',
+    "Henry III found his white bear so expensive that he made London's ____ pay for its keep.",
+    'sheriffs',
+  ],
+  [
+    'fh-medieval-42',
+    'medieval',
+    'One theory says the snails knights fight in medieval book margins stood for hated ____.',
+    'moneylenders',
+  ],
+  [
+    'fh-wildwest-40',
+    'wildwest',
+    "After Wyatt Earp's call as a boxing referee, rumors spread that the fight was ____.",
+    'fixed',
+  ],
+  [
+    'fh-any-40',
+    'any',
+    "Joseph Gayetty's 1857 toilet paper had his ____ on every single sheet.",
+    'name',
+  ],
+  [
+    'fh-any-41',
+    'any',
+    'The bikini was named after a Pacific atoll used for ____.',
+    'atomic bomb tests',
+  ],
+  [
+    'fh-any-42',
+    'any',
+    'When the bikini debuted in 1946, its designer could not find a regular ____ who would wear it.',
+    'model',
+  ],
+  [
+    'fh-any-43',
+    'any',
+    'Bubble wrap flopped as wallpaper, then flopped again as ____ insulation.',
+    'greenhouse',
+  ],
+  [
+    'fh-future-40',
+    'future',
+    'Bubble wrap finally took off protecting a new ____ during shipping.',
+    'computer',
+  ],
+  ['fh-future-41', 'future', 'The first text message ever sent said ____.', 'merry christmas'],
+  [
+    'fh-future-42',
+    'future',
+    'The email pioneer Ray Tomlinson picked the ____ to split names from machines in addresses.',
+    'at sign',
+  ],
+  ['fh-any-44', 'any', 'In its first year, Coca-Cola sold about ____ drinks a day.', 'nine'],
+  [
+    'fh-any-45',
+    'any',
+    'The Royal Navy ended its daily rum ration partly over fears sailors would fail a ____ test.',
+    'breathalyser',
+  ],
+  [
+    'fh-any-46',
+    'any',
+    'When the Flamingo casino opened in Las Vegas in 1946, it had no ____.',
+    'hotel rooms',
+  ],
+  [
+    'fh-any-47',
+    'any',
+    "Asked about his urine tax, Emperor Vespasian held a coin to his son's ____.",
+    'nose',
+  ],
+  ['fh-any-48', 'any', 'France finally lifted its ban on absinthe in the year ____.', '2011'],
+]);
