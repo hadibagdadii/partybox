@@ -10,7 +10,6 @@ import type { BrainState } from './missions/brain.js';
 import type { CreativeState } from './missions/creative.js';
 import type { FakeState } from './missions/fakeHistory.js';
 import type { ActiveMission, TimecrewState } from './state.js';
-import { edit } from './test-helpers.js';
 
 interface Change {
   label: string;
@@ -19,7 +18,13 @@ interface Change {
   except: string[] | null;
 }
 
-type Add = (label: string, except: string[] | null, change: (d: TimecrewState) => void) => void;
+/** `part` is the one piece of state the change touches. */
+type Add = (
+  part: keyof TimecrewState,
+  label: string,
+  except: string[] | null,
+  change: (d: TimecrewState) => void,
+) => void;
 
 const pick = <T>(rng: Rng, items: readonly T[]): T => items[rng.int(items.length)] as T;
 
@@ -37,11 +42,11 @@ function scrambled(value: unknown, rng: Rng): unknown {
 
 function brainSecrets(data: BrainState, add: Add, rng: Rng): void {
   if (data.stage !== 'answer') return;
-  add('correct answer', [], (d) => {
+  add('mission', 'correct answer', [], (d) => {
     const m = d.mission!.data as BrainState;
     m.solution = scrambled(m.solution, rng);
   });
-  add('private answers', null, (d) => {
+  add('mission', 'private answers', null, (d) => {
     const m = d.mission!.data as BrainState;
     for (const r of m.responses) r.value = scrambled(r.value, rng);
   });
@@ -50,27 +55,28 @@ function brainSecrets(data: BrainState, add: Add, rng: Rng): void {
 function fakeSecrets(data: FakeState, d0: TimecrewState, add: Add, rng: Rng): void {
   if (data.stage === 'reveal' || data.stage === 'done') return;
   const of = (d: TimecrewState) => d.mission!.data as FakeState;
-  add("Fake History's truth", [], (d) => (of(d).truth = 'something else entirely'));
+  add('mission', "Fake History's truth", [], (d) => (of(d).truth = 'something else entirely'));
   if (data.stage === 'pick') {
     // Moving the mark to a fake must change nothing anywhere.
     const fake = data.options.find((o) => !o.truth && !o.hidden);
     if (fake) {
-      add('which option is true', [], (d) => {
+      add('mission', 'which option is true', [], (d) => {
         for (const o of of(d).options) o.truth = o.id === fake.id;
       });
     }
-    add('authorship', null, (d) => {
+    add('mission', 'authorship', null, (d) => {
       const options = of(d).options;
       const ids = options.map((o) => o.entrantIds);
       options.forEach((o, i) => (o.entrantIds = ids[(i + 1) % ids.length]!));
     });
-    add('guesses', null, (d) => {
+    add('mission', 'guesses', null, (d) => {
       for (const voter of of(d).voters) {
         of(d).guesses[voter.playerId] = pick(rng, of(d).options).id;
       }
     });
   } else {
     add(
+      'mission',
       'unshown text',
       d0.players.map((p) => p.id),
       (d) => {
@@ -88,7 +94,7 @@ function creativeSecrets(m: CreativeState, add: Add, rng: Rng): void {
   const others = live.filter((b) => a && b.entrantId !== a.entrantId);
   if (a && others.length > 0) {
     const b = pick(rng, others);
-    add('authorship', null, (d) => {
+    add('mission', 'authorship', null, (d) => {
       const data = of(d);
       const x = data.answers.find((v) => v.id === a.id)!;
       const y = data.answers.find((v) => v.id === b.id)!;
@@ -100,11 +106,11 @@ function creativeSecrets(m: CreativeState, add: Add, rng: Rng): void {
     });
   }
   if (m.stage === 'write' || m.stage === 'crewPick') {
-    add('unshown text', null, (d) => {
+    add('mission', 'unshown text', null, (d) => {
       for (const answer of of(d).answers) if (answer.text) answer.text = 'changed';
     });
   }
-  add('votes', null, (d) => {
+  add('mission', 'votes', null, (d) => {
     const data = of(d);
     for (const voter of data.voters) {
       data.votes[voter.playerId] = data.answers.length > 0 ? [pick(rng, data.answers).id] : [];
@@ -115,7 +121,12 @@ function creativeSecrets(m: CreativeState, add: Add, rng: Rng): void {
 
 function changes(s: TimecrewState, rng: Rng): Change[] {
   const out: Change[] = [];
-  const add: Add = (label, except, change) => out.push({ label, except, state: edit(s, change) });
+  // Copying only that piece, not the whole game, keeps thousands of games quick.
+  const add: Add = (part, label, except, change) => {
+    const state = { ...s, [part]: JSON.parse(JSON.stringify(s[part])) as unknown };
+    change(state);
+    out.push({ label, except, state });
+  };
 
   const mission: ActiveMission | null = s.mission;
   if (mission) {
@@ -129,7 +140,7 @@ function changes(s: TimecrewState, rng: Rng): Change[] {
     const writers = s.duelMissions.flatMap((m) =>
       (m.data as CreativeState).answers.map((a) => a.playerId),
     );
-    add('duel answers', writers, (d) => {
+    add('duelMissions', 'duel answers', writers, (d) => {
       for (const m of d.duelMissions) {
         for (const answer of (m.data as CreativeState).answers) {
           if (answer.text) answer.text = 'changed';
@@ -139,12 +150,12 @@ function changes(s: TimecrewState, rng: Rng): Change[] {
   }
 
   if (s.phase === 'roll' || s.phase === 'boost') {
-    add('rolls', null, (d) => {
+    add('movers', 'rolls', null, (d) => {
       for (const mover of d.movers) if (mover.value !== null) mover.value = 1 + rng.int(8);
     });
   }
   if (s.phase === 'forks') {
-    add('path choices', null, (d) => {
+    add('movers', 'path choices', null, (d) => {
       for (const mover of d.movers) {
         if (mover.choice === null) continue;
         const c = d.contestants.find((x) => x.id === mover.contestantId)!;
@@ -153,7 +164,7 @@ function changes(s: TimecrewState, rng: Rng): Change[] {
     });
   }
   if (s.phase === 'choices') {
-    add('shop and duel choices', null, (d) => {
+    add('choices', 'shop and duel choices', null, (d) => {
       for (const choice of d.choices) {
         if (!choice.done) continue;
         choice.item = choice.kind === 'shop' ? pick(rng, ITEM_IDS) : null;
@@ -163,12 +174,12 @@ function changes(s: TimecrewState, rng: Rng): Change[] {
   }
   // In the boost and repair stages the waiting list shows who holds something playable.
   if (s.phase !== 'boost' && s.phase !== 'repair') {
-    add('item identities', null, (d) => {
+    add('contestants', 'item identities', null, (d) => {
       for (const c of d.contestants) c.items = c.items.map(() => pick(rng, ITEM_IDS));
     });
   }
   if (s.audit && s.audit.revealed < s.audit.awards.length) {
-    add('unrevealed awards', null, (d) => {
+    add('audit', 'unrevealed awards', null, (d) => {
       const audit = d.audit!;
       for (let i = audit.revealed; i < audit.awards.length; i++) {
         audit.awards[i] = { id: 'ghostWriter', winnerIds: [pick(rng, d.contestants).id] };
