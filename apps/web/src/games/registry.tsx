@@ -21,6 +21,7 @@ import { TapRaceHost, TapRacePlayer } from './tap-race/TapRace';
 import { TimecrewDebugHost } from './timecrew/TimecrewDebugHost';
 import { TimecrewDebugPlayer } from './timecrew/TimecrewDebugPlayer';
 import { TimecrewLobbyExtras } from './timecrew/TimecrewLobbyExtras';
+import { TimecrewPhone } from './timecrew/phone/TimecrewPhone';
 import { TimecrewTv } from './timecrew/TimecrewTv';
 import { timecrewOptionFields } from './timecrew/options';
 
@@ -130,13 +131,14 @@ export const gameScreens: Record<string, GameScreens> = {
     HostTutorial: CambioTutorialTv,
     Tutorial: CambioTutorialPhone,
   },
-  // The board TV is new in T4; the plain screens stay reachable with ?debug=1.
+  // The plain screens stay reachable with ?debug=1.
   timecrew: {
     Host: TimecrewTv,
     HostDebug: TimecrewDebugHost,
     hostFullScreen: true,
     HostLobbyExtras: TimecrewLobbyExtras,
-    Player: TimecrewDebugPlayer,
+    Player: TimecrewPhone,
+    fullScreen: true,
     Debug: TimecrewDebugPlayer,
     options: timecrewOptionFields,
   },

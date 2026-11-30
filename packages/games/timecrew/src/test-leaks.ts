@@ -11,7 +11,7 @@ import type { CreativeState } from './missions/creative.js';
 import type { FakeState } from './missions/fakeHistory.js';
 import type { ActiveMission, TimecrewState } from './state.js';
 
-interface Change {
+export interface Change {
   label: string;
   state: TimecrewState;
   /** Players whose own phone may differ. Null: only the TV is checked. */
@@ -119,7 +119,8 @@ function creativeSecrets(m: CreativeState, add: Add, rng: Rng): void {
   });
 }
 
-function changes(s: TimecrewState, rng: Rng): Change[] {
+/** Copies of `s` that differ only in one secret each; `except` lists phones allowed to differ. */
+export function changes(s: TimecrewState, rng: Rng): Change[] {
   const out: Change[] = [];
   // Copying only that piece, not the whole game, keeps thousands of games quick.
   const add: Add = (part, label, except, change) => {

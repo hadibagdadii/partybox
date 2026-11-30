@@ -21,6 +21,7 @@ export default tseslint.config(
       'scripts/tv-gallery-shots.mjs',
       'scripts/timecrew-board-shots.mjs',
       'scripts/timecrew-fps.mjs',
+      'scripts/timecrew-phone-playthrough.mjs',
     ],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
@@ -29,6 +30,30 @@ export default tseslint.config(
     plugins: { 'react-hooks': reactHooks },
     languageOptions: { globals: globals.browser },
     rules: reactHooks.configs.recommended.rules,
+  },
+  {
+    // The timecrew package root holds prompt answers: app code imports the client entry only.
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', '**/*.testkit.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@partybox/timecrew',
+              message: 'Import @partybox/timecrew/client; the root holds prompt answers.',
+            },
+          ],
+          patterns: [
+            {
+              group: ['@partybox/timecrew/testing'],
+              message: 'Test helpers are for tests only.',
+            },
+          ],
+        },
+      ],
+    },
   },
   {
     // Game engines are pure: randomness and time must be injected.

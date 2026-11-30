@@ -133,6 +133,8 @@ export function writingPrivate(s: WritingState, playerId: string) {
   return {
     writes: entrant !== undefined,
     answer: mine ? shown(mine.text, s.tone) : null,
+    /** Answers by your own entrant (you, and crewmates in crew mode): marked, never votable. */
+    ownIds: entrant ? s.answers.filter((a) => a.entrantId === entrant.id).map((a) => a.id) : [],
     candidates:
       s.stage === 'crewPick' && entrant
         ? candidates(s, entrant.id).map((a) => ({

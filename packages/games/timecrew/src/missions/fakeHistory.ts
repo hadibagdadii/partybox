@@ -89,6 +89,15 @@ const visible = (s: FakeState): FakeOption[] => s.options.filter((o) => !o.hidde
 const voterOf = (s: FakeState, playerId: string) => s.voters.find((v) => v.playerId === playerId);
 
 /** Every option except your own entry, which includes the truth if you wrote it. */
+/** The visible options holding your own entrant's entry. */
+function ownOptions(s: FakeState, playerId: string): string[] {
+  const entrant = s.entrants.find((e) => e.memberIds.includes(playerId));
+  if (!entrant) return [];
+  return visible(s)
+    .filter((o) => o.entrantIds.includes(entrant.id))
+    .map((o) => o.id);
+}
+
 function choicesFor(s: FakeState, playerId: string): FakeOption[] {
   const voter = voterOf(s, playerId);
   if (!voter) return [];
@@ -355,6 +364,8 @@ export const fakeHistoryMission: MissionModule<FakeState> = {
 
   privateView: (s, playerId) => ({
     ...writingPrivate(s, playerId),
+    // Once options are out, your own entry is the option it was merged into.
+    ...(s.stage === 'pick' ? { ownIds: ownOptions(s, playerId) } : {}),
     choices: s.stage === 'pick' ? choicesFor(s, playerId).map((o) => o.id) : [],
     guess: s.guesses[playerId] ?? null,
     done: s.done.includes(playerId),

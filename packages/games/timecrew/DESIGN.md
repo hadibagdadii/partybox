@@ -232,3 +232,7 @@ Rulings for cases the design above leaves open. The engine and tests follow them
 ### Room
 
 57. The room finishes a ballot for players with nothing to vote on, but only once every player still waited on is in that position, in the same step as the last real vote. Finishing them sooner would list exactly those players as done (see note 30).
+
+### Phones
+
+58. A phone is told which answers (or, in Fake History's pick, which options) are its own entrant's: yours, and your crewmates' in crew mode. It marks them and never offers them for a vote. A Fake History writer who wrote the truth sees it marked like any other own entry, so the mark says nothing about which option is true.

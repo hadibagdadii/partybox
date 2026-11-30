@@ -1,8 +1,14 @@
 import type { Contestant } from './state.js';
 
 /** Positive when `a` stands ahead of `b`: Fix Tokens, then chronons. */
-export const compareStanding = (a: Contestant, b: Contestant): number =>
+type Standing = Pick<Contestant, 'tokens' | 'chronons'>;
+
+export const compareStanding = (a: Standing, b: Standing): number =>
   a.tokens - b.tokens || a.chronons - b.chronons;
+
+/** 1-based place; contestants tied on tokens and chronons share it. */
+export const rankOf = (c: Standing, all: readonly Standing[]): number =>
+  1 + all.filter((o) => compareStanding(o, c) > 0).length;
 
 /** Contestants with at least two thirds of the field strictly ahead of them. */
 export function bottomThird(contestants: readonly Contestant[]): string[] {

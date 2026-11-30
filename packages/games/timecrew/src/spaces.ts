@@ -134,8 +134,12 @@ function effect(ctx: Ctx, c: Contestant, type: (typeof SPACE_TYPES)[number]): Re
   }
 }
 
+/** What an item costs right now; Inflation doubles it. */
+export const itemPrice = (s: TimecrewState, item: ItemId): number =>
+  ITEM_PRICES[item] * s.priceMultiplier;
+
 export const shopOffers = (s: TimecrewState, c: Contestant): ItemId[] =>
-  hasRoom(c) ? ITEM_IDS.filter((i) => ITEM_PRICES[i] * s.priceMultiplier <= c.chronons) : [];
+  hasRoom(c) ? ITEM_IDS.filter((i) => itemPrice(s, i) <= c.chronons) : [];
 
 /** Who gets to challenge: everyone who landed on a Duel space, or a random few of them. */
 const duelists = (ctx: Ctx, landed: Contestant[]): Contestant[] =>
@@ -259,7 +263,7 @@ export function finishChoices(ctx: Ctx): void {
     const c = contestant(s, choice.contestantId);
     if (choice.kind === 'shop') {
       if (!choice.item) continue;
-      const price = ITEM_PRICES[choice.item] * s.priceMultiplier;
+      const price = itemPrice(s, choice.item);
       c.chronons -= price;
       c.stats.spent += price;
       c.items.push(choice.item);

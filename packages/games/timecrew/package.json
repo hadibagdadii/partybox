@@ -13,6 +13,11 @@
       "types": "./src/client.ts",
       "development": "./src/client.ts",
       "default": "./dist/client.js"
+    },
+    "./testing": {
+      "types": "./src/testing.ts",
+      "development": "./src/testing.ts",
+      "default": "./dist/testing.js"
     }
   },
   "scripts": {

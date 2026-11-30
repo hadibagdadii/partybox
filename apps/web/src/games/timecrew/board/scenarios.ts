@@ -137,6 +137,7 @@ function viewOf(t: Table): TimecrewHostView {
       frozen: false,
       doubleDown: false,
       catchUp: false,
+      rank: 1,
     })),
     movers: [],
     choices: [],

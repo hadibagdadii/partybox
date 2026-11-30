@@ -159,6 +159,10 @@ describe('Paradox Events', () => {
       }),
     );
     expect(game.getPlayerView(shop, pid(0)).choice!.offers).toEqual(['rewind', 'fastForward']);
+    expect(game.getPlayerView(shop, pid(0)).choice!.prices).toEqual({
+      rewind: 10,
+      fastForward: 12,
+    });
     expect(chronons(act(shop, pid(0), { type: 'buy', item: 'fastForward' }))[0]).toBe(0);
     const next = until(until(s, 'repair'), 'roll');
     expect(game.getHostView(next).tokenPrice).toBe(20);

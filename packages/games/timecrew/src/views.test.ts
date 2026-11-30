@@ -83,6 +83,28 @@ describe('views', () => {
     expect(game.getPlayerView(voted, pid(0)).missionPrivate!.votes).toEqual([]);
   });
 
+  it('rank contestants by Fix Tokens, then chronons, sharing ties', () => {
+    const s = edit(atMission(4), (d) => {
+      d.contestants.forEach((c, i) => {
+        c.tokens = i === 3 ? 2 : 1;
+        c.chronons = i === 0 ? 9 : 5;
+      });
+    });
+    expect(game.getHostView(s).contestants.map((c) => c.rank)).toEqual([2, 3, 3, 1]);
+  });
+
+  it('tell each phone which answers are its own, and nobody else', () => {
+    const s = writeAll(atMission(4), () => 'same words');
+    const answers = creative(s).answers;
+    for (const a of answers) {
+      const own = game.getPlayerView(s, a.playerId).missionPrivate!.ownIds as string[];
+      expect(own).toContain(a.id);
+      expect(own.every((id) => answers.find((b) => b.id === id)!.entrantId === a.entrantId)).toBe(
+        true,
+      );
+    }
+  });
+
   it('do not show answer text before the ballot', () => {
     const s = write(atMission(3), pid(0), 'secret words');
     expect(tv(s)).not.toContain('secret words');

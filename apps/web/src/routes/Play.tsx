@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { gameScreens, type ActOptions, type ActResult } from '../games/registry';
 import { getSocket, useConnected, useOnConnect } from '../lib/socket';
 import { cleanCode, isFullCode } from '../lib/room-code';
-import { lastName, parseSlot, playerToken, playerTokenKey } from '../lib/storage';
+import { drafts, lastName, parseSlot, playerToken, playerTokenKey } from '../lib/storage';
 import { useWakeLock } from '../lib/wake-lock';
 import { Mark } from '../platform/Mark';
 import { partybox } from '../platform/theme';
@@ -63,9 +63,18 @@ export function Play() {
     };
   }, [socket]);
 
+  // Half-typed answers belong to one game: drop them once it ends, however it ends.
+  const roomPhase = view?.room.phase;
+  useEffect(() => {
+    if (seat && roomPhase && roomPhase !== 'playing') {
+      drafts.clearSeat(playerTokenKey(seat.code, slot));
+    }
+  }, [seat, roomPhase, slot]);
+
   /** The seat is gone for good: forget the token so a refresh doesn't try to reclaim it. */
   const dropSeat = useCallback(
     (code: string, wasRemoved: boolean) => {
+      drafts.clearSeat(playerTokenKey(code, slot));
       playerToken.clear(code, slot);
       setSeat(null);
       setView(null);

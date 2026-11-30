@@ -96,3 +96,38 @@ export const cambioPrefs = {
   soundMuted: () => read('partybox:cambio:soundMuted') === '1',
   setSoundMuted: (muted: boolean) => write('partybox:cambio:soundMuted', muted ? '1' : '0'),
 };
+
+const draftPrefix = (seatKey: string) => `${seatKey}:draft:`;
+
+function keysWith(prefix: string): string[] {
+  try {
+    return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(
+      (k): k is string => k !== null && k.startsWith(prefix),
+    );
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Half-typed answers, so a refresh mid-writing keeps them. Keys are
+ * `<seatKey>:draft:<round>:<step>`; the step says which screen the draft belongs to.
+ */
+export const drafts = {
+  key: (seatKey: string, round: number, step: string) => `${draftPrefix(seatKey)}${round}:${step}`,
+  get: (key: string): string | null => read(key),
+  set: (key: string, value: string) => write(key, value),
+  clear: (key: string) => remove(key),
+  /** Every draft this seat saved, in any game. */
+  clearSeat(seatKey: string): void {
+    for (const key of keysWith(draftPrefix(seatKey))) remove(key);
+  },
+  /** Drafts from rounds before `round`. */
+  pruneBefore(seatKey: string, round: number): void {
+    const prefix = draftPrefix(seatKey);
+    for (const key of keysWith(prefix)) {
+      const saved = Number(key.slice(prefix.length).split(':')[0]);
+      if (!Number.isInteger(saved) || saved < round) remove(key);
+    }
+  },
+};

@@ -12,7 +12,8 @@ import { legalActions, waitingOn } from './legal.js';
 import { duelTurn, duelWriters, isWriting, missionModule } from './missions/run.js';
 import type { MissionPrivateView, MissionPublicView } from './missions/types.js';
 import { playableItems, tokenPrice } from './repair.js';
-import { shopOffers } from './spaces.js';
+import { itemPrice, shopOffers } from './spaces.js';
+import { rankOf } from './standings.js';
 import type {
   Award,
   Choice,
@@ -39,6 +40,8 @@ export interface ContestantView {
   doubleDown: boolean;
   /** In the bottom third for this jump. */
   catchUp: boolean;
+  /** Place by Fix Tokens, then chronons; ties share it. */
+  rank: number;
 }
 
 export interface MoverView {
@@ -92,6 +95,8 @@ export interface TimecrewPlayerView extends TimecrewHostView {
   choice:
     | (Pick<Choice, 'kind' | 'done' | 'item' | 'targetId'> & {
         offers: ItemId[];
+        /** What each offer costs right now. */
+        prices: Partial<Record<ItemId, number>>;
         targets: string[];
       })
     | null;
@@ -151,6 +156,7 @@ export function getHostView(config: EngineConfig, s: TimecrewState): TimecrewHos
       frozen: c.frozen,
       doubleDown: c.doubleDown,
       catchUp: s.catchUp.includes(c.id),
+      rank: rankOf(c, s.contestants),
     })),
     movers: jumping(s.phase)
       ? s.movers.map((m) => ({
@@ -241,6 +247,10 @@ export function getPlayerView(
           item: choice.item,
           targetId: choice.targetId,
           offers: choice.kind === 'shop' ? shopOffers(s, c) : [],
+          prices:
+            choice.kind === 'shop'
+              ? Object.fromEntries(shopOffers(s, c).map((item) => [item, itemPrice(s, item)]))
+              : {},
           targets:
             choice.kind === 'duel'
               ? s.contestants.filter((o) => o.id !== c.id).map((o) => o.id)
