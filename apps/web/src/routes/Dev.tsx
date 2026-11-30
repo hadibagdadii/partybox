@@ -49,6 +49,9 @@ export function Dev() {
         <a href="/dev/cambio-host" className="text-amber-400 underline">
           Cambio TV scenes
         </a>
+        <a href="/dev/timecrew-board" className="text-amber-400 underline">
+          Time Crew board
+        </a>
       </header>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
         {Array.from({ length: n }, (_, i) => i + 1).map((slot) => (

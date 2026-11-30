@@ -19,6 +19,8 @@ export default tseslint.config(
       'scripts/cambio-phone-playthrough.mjs',
       'scripts/tv-playthrough.mjs',
       'scripts/tv-gallery-shots.mjs',
+      'scripts/timecrew-board-shots.mjs',
+      'scripts/timecrew-fps.mjs',
     ],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },

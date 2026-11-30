@@ -113,7 +113,13 @@ export function Host() {
   if (playing && screens?.hostFullScreen && !debug) {
     return (
       <>
-        <GameHost room={view.room} game={view.game} newRoom={forget} endGame={endGame} />
+        <GameHost
+          room={view.room}
+          game={view.game}
+          newRoom={forget}
+          endGame={endGame}
+          hideAnswer={hideAnswer}
+        />
         {!connected && <Reconnecting />}
       </>
     );

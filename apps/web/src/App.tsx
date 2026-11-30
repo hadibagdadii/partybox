@@ -15,6 +15,9 @@ const DevCambioCards = lazy(() =>
 const DevCambioHost = lazy(() =>
   import('./routes/DevCambioHost').then((m) => ({ default: m.DevCambioHost })),
 );
+const DevTimecrewBoard = lazy(() =>
+  import('./routes/DevTimecrewBoard').then((m) => ({ default: m.DevTimecrewBoard })),
+);
 
 export function AppRoutes() {
   return (
@@ -42,6 +45,16 @@ export function AppRoutes() {
           element={
             <Suspense fallback={null}>
               <DevCambioHost />
+            </Suspense>
+          }
+        />
+      )}
+      {import.meta.env.DEV && (
+        <Route
+          path="/dev/timecrew-board"
+          element={
+            <Suspense fallback={null}>
+              <DevTimecrewBoard />
             </Suspense>
           }
         />

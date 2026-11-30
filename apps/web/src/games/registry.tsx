@@ -21,6 +21,7 @@ import { TapRaceHost, TapRacePlayer } from './tap-race/TapRace';
 import { TimecrewDebugHost } from './timecrew/TimecrewDebugHost';
 import { TimecrewDebugPlayer } from './timecrew/TimecrewDebugPlayer';
 import { TimecrewLobbyExtras } from './timecrew/TimecrewLobbyExtras';
+import { TimecrewTv } from './timecrew/TimecrewTv';
 import { timecrewOptionFields } from './timecrew/options';
 
 export interface HostScreenProps {
@@ -129,10 +130,11 @@ export const gameScreens: Record<string, GameScreens> = {
     HostTutorial: CambioTutorialTv,
     Tutorial: CambioTutorialPhone,
   },
-  // The plain screens are all Time Repair Crew has for now; ?debug=1 keeps reaching them later.
+  // The board TV is new in T4; the plain screens stay reachable with ?debug=1.
   timecrew: {
-    Host: TimecrewDebugHost,
+    Host: TimecrewTv,
     HostDebug: TimecrewDebugHost,
+    hostFullScreen: true,
     HostLobbyExtras: TimecrewLobbyExtras,
     Player: TimecrewDebugPlayer,
     Debug: TimecrewDebugPlayer,
