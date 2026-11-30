@@ -375,6 +375,24 @@ export class RoomService {
     return { ok: true };
   }
 
+  /** Host ends a stuck stage now, as if its timer had run out. The game decides which stages. */
+  skipStage(code: string): AckResult {
+    const room = this.store.get(code);
+    if (!room) return roomNotFound();
+    if (room.phase !== 'playing' || !room.game) {
+      return fail('wrong_phase', 'There is no game in progress');
+    }
+    const game = this.gameFor(room);
+    if (!game.skipStage) {
+      return fail('invalid_action', `${game.displayName} has no stages to skip`);
+    }
+    const result = this.apply(room, game, game.skipStage());
+    if (!result.ok) return result;
+    this.settle(room, game);
+    this.store.save(room);
+    return { ok: true };
+  }
+
   /** The running game timer, or null when nothing is waiting on the clock. */
   clockTimer(code: string): ClockTimer | null {
     const room = this.store.get(code);

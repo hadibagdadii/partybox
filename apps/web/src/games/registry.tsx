@@ -35,6 +35,14 @@ export interface HostScreenProps {
   endGame?: () => void;
   /** Takes a player's answer off the TV, for games that allow it. */
   hideAnswer?: (answerId: string) => void;
+  /** Ends a stuck stage now, as if its timer ran out, for games that allow it. */
+  skipStage?: () => void;
+  /**
+   * The last host action's error, for screens that own the whole viewport (the generic screen
+   * shows it itself), and a way to dismiss it.
+   */
+  hostError?: string | null;
+  clearHostError?: () => void;
 }
 
 /** The server's answer to an action. */

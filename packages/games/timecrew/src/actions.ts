@@ -48,6 +48,7 @@ export type ClientAction = z.infer<typeof actionSchema>;
 export const roomActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('tick'), now: z.number().finite().nonnegative() }),
   z.object({ type: z.literal('hideAnswer'), answerId: id }),
+  z.object({ type: z.literal('skip') }),
 ]);
 export type RoomAction = z.infer<typeof roomActionSchema>;
 

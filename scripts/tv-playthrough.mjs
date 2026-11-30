@@ -4,7 +4,8 @@
  * the first time each big moment shows up. Fails if the page logs an error.
  *
  *   # a dev server with bots, e.g. the dev-alt-slow-bots launch config
- *   node scripts/tv-playthrough.mjs [--game cambio|diwan] [--bots 5] [--mode single|match]
+ *   node scripts/tv-playthrough.mjs [--game cambio|diwan|timecrew] [--bots 5]
+ *     [--mode single|match (cambio) | solo|crews (timecrew)]
  *     [--size 1920x1080] [--slowmo 1] [--url http://localhost:5273] [--out .claude/c5-screenshots]
  *     [--minutes 12] [--headed] [--fps] [--throttle 4]
  *
@@ -44,7 +45,10 @@ function frameStats(frames) {
   return { fps: (frames.length * 1000) / total, p5: 1000 / p95, dropped, frames: frames.length };
 }
 const tag = `${game}-${bots}bots-${mode}-${width}x${height}`;
-const out = join(arg('out', '.claude/c5-screenshots'), game === 'diwan' ? 'diwan' : '');
+const out =
+  game === 'timecrew'
+    ? join(arg('out', '.claude/t6-screenshots'), `${mode}-${bots}p-${width}x${height}`)
+    : join(arg('out', '.claude/c5-screenshots'), game === 'diwan' ? 'diwan' : '');
 const chrome =
   process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -86,15 +90,21 @@ try {
 
   await clickText('Create room');
   await sleep(600);
-  await clickText(game === 'diwan' ? 'Diwan' : 'Cambio');
+  await clickText(game === 'diwan' ? 'Diwan' : game === 'timecrew' ? 'Time Repair Crew' : 'Cambio');
   await sleep(300);
   if (mode === 'match') await clickText('Match', true);
+  if (game === 'timecrew') {
+    await clickText('8', true);
+    if (mode === 'crews') await clickText('Crews', true);
+    await sleep(300);
+  }
   for (let i = 0; i < bots; i++) {
     await clickText('Add bot');
     await sleep(200);
   }
   // Narration (and Cambio's card sounds) only start from a tap.
-  if (!(await clickText(game === 'diwan' ? 'Enable the herald' : 'Turn on narration and sound')))
+  const enable = { diwan: 'Enable the herald', timecrew: 'Tap to wake GUS' }[game];
+  if (!(await clickText(enable ?? 'Turn on narration and sound')))
     log('no herald enable button found');
   await sleep(300);
   await clickText('Start');
@@ -112,7 +122,13 @@ try {
         last = t;
         w.__tvFrames.all.push(dt);
         const step = document.querySelector('[data-testid=cambio-tv]')?.getAttribute('data-step');
-        if (step && step !== 'idle') w.__tvFrames.moving.push(dt);
+        const board = document.querySelector('[data-testid=timecrew-board]');
+        const stage = document.querySelector('[data-testid=mission-stage]');
+        const moving =
+          (step && step !== 'idle') ||
+          (board && !stage && board.getAttribute('data-motion') === 'playing') ||
+          (stage && stage.getAttribute('data-stage') === 'reveal');
+        if (moving) w.__tvFrames.moving.push(dt);
         requestAnimationFrame(loop);
       };
       requestAnimationFrame(loop);
@@ -155,12 +171,71 @@ try {
       over: !!document.querySelector('[data-testid=role-card]'),
     }));
 
+  const readTimecrew = () =>
+    tv.evaluate(() => {
+      const q = (s) => document.querySelector(s);
+      const stage = q('[data-testid=mission-stage]');
+      return {
+        board: !!q('[data-testid=timecrew-board]') && !stage,
+        mission: stage?.getAttribute('data-mission') ?? null,
+        stage: stage?.getAttribute('data-stage') ?? null,
+        phase: stage?.getAttribute('data-phase') ?? null,
+        round: stage?.getAttribute('data-round') ?? null,
+        authors: !!q('[data-author]'),
+        truth: !!q('[data-truth]'),
+        stamps: document.querySelectorAll('[data-stamp]').length,
+        awards: [...document.querySelectorAll('[data-award][data-shown]')].map((a) =>
+          a.getAttribute('data-award'),
+        ),
+        director: !!q('[data-director]'),
+        motion: q('[data-testid=timecrew-board]')?.getAttribute('data-motion') ?? null,
+        caption: q('[data-testid=caption]')?.textContent ?? '',
+      };
+    });
+
+  /** Time Repair Crew: what each run must have shown. */
+  const trcSeen = new Set();
+  const BRAIN = ['timelineSort', 'estimate', 'realOrRemix', 'anachronismHunt'];
+
   const started = Date.now();
   const deadline = started + minutes * 60_000;
   let overAt = null;
   while (Date.now() < deadline) {
     await sleep(120);
-    if (game === 'diwan') {
+    if (game === 'timecrew') {
+      const s = await readTimecrew();
+      if (s.board) await shot('board');
+      if (s.board && s.caption) await shot('board-caption');
+      if (s.mission && s.stage) {
+        const where = `r${s.round}-${s.phase === 'duel' || s.phase === 'duelWrite' ? 'duel' : s.mission}`;
+        trcSeen.add(s.phase === 'duelWrite' ? 'duelWrite' : `${s.phase}-${s.stage}`);
+        if (s.phase === 'duelWrite') await shot(`${where}-writing`);
+        else if (s.stage === 'reveal') {
+          // Each reveal once it has played out: authors in, the truth stamped, or every stamp down.
+          const brain = BRAIN.includes(s.mission);
+          const done =
+            s.mission === 'realOrRemix'
+              ? s.stamps >= 5
+              : brain || s.mission === 'fakeHistory'
+                ? s.truth && (brain || s.authors)
+                : s.authors;
+          if (done) {
+            await sleep(900);
+            await shot(`${where}-reveal`);
+            trcSeen.add('reveal');
+            if (s.phase === 'duel') trcSeen.add('duel-reveal');
+          }
+        } else await shot(`${where}-${s.stage}`);
+      }
+      for (const [i, award] of s.awards.entries()) {
+        await shot(`audit-${i + 1}-${award}`);
+        trcSeen.add('award');
+      }
+      if (s.director && !overAt) {
+        overAt = Date.now();
+        trcSeen.add('ending');
+      }
+    } else if (game === 'diwan') {
       const s = await readDiwan();
       if (s.night) await shot('night');
       if (s.votes) await shot('votes');
@@ -191,6 +266,11 @@ try {
     }
   }
   if (!overAt) errors.push(`no game over within ${minutes} minutes`);
+  if (game === 'timecrew') {
+    const required = ['mission-write', 'reveal', 'award', 'ending'];
+    for (const r of required) if (!trcSeen.has(r)) errors.push(`never showed ${r}`);
+    log('seen:', [...trcSeen].sort().join(', '));
+  }
   if (fps) {
     const f = await tv.evaluate(() => /** @type {any} */ (window).__tvFrames);
     const fmt = (label, st) =>
@@ -199,7 +279,12 @@ try {
       `Chrome ${await browser.version()} · ${headed ? 'headed' : 'headless'} · CPU throttle ${throttle}x · ${width}x${height}`,
     );
     log(fmt('whole game', frameStats(f.all)));
-    log(fmt('while cards move', frameStats(f.moving)));
+    log(
+      fmt(
+        game === 'timecrew' ? 'while the board moves or a reveal plays' : 'while cards move',
+        frameStats(f.moving),
+      ),
+    );
   } else log('screenshots:', [...shots].join(', '));
 } finally {
   await browser.close();

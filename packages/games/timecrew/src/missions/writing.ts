@@ -9,6 +9,7 @@ import { shown } from '../filter.js';
 import type { Tone } from '../ids.js';
 import { ANSWER_MAX } from '../rules.js';
 import { theme } from '../theme.js';
+import type { CrewPickPublicView, WritePublicView } from './public-views.js';
 import type { MissionAction, MissionEntrant } from './types.js';
 
 export interface WrittenAnswer {
@@ -122,10 +123,17 @@ export function writingActions(s: WritingState, playerId: string): MissionAction
 }
 
 /** What the TV may show while writing or picking: who has acted, nothing else. */
-export const writingPublic = (s: WritingState): Record<string, string[]> =>
+/** The TV's view while answers are written or crews pick: who has acted, never what. */
+export const writingPublic = (
+  s: WritingState & { promptText: string },
+): WritePublicView | CrewPickPublicView =>
   s.stage === 'write'
-    ? { submitted: s.answers.map((a) => a.playerId).sort() }
-    : { picked: Object.keys(s.picks).sort() };
+    ? {
+        stage: 'write',
+        promptText: s.promptText,
+        submitted: s.answers.map((a) => a.playerId).sort(),
+      }
+    : { stage: 'crewPick', promptText: s.promptText, picked: Object.keys(s.picks).sort() };
 
 export function writingPrivate(s: WritingState, playerId: string) {
   const entrant = s.entrants.find((e) => e.memberIds.includes(playerId));

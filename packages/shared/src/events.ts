@@ -170,6 +170,7 @@ export interface ClientToServerEvents {
   'game:end': (payload: EmptyPayload, ack: Ack) => void;
   /** Host: takes a player's answer off the TV, for games that allow it. */
   'game:hide': (payload: HideAnswerPayload, ack: Ack) => void;
+  'game:skip': (payload: EmptyPayload, ack: Ack) => void;
   /** Host, in the lobby: deals the crews again. */
   'room:reshuffle': (payload: EmptyPayload, ack: Ack) => void;
   'tutorial:start': (payload: EmptyPayload, ack: Ack) => void;

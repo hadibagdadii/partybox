@@ -6,6 +6,9 @@ import { engineViews } from './board/engine-views.testkit';
 import { GUS_MOODS } from './Gus';
 import { moodFor, TimecrewTv } from './TimecrewTv';
 
+const onBoard = (phase: string) =>
+  ['paradox', 'roll', 'boost', 'forks', 'resolve', 'choices', 'repair'].includes(phase);
+
 vi.mock('../../lib/socket', () => ({ getSocket: () => ({ emit: () => undefined }) }));
 
 const sizes = {
@@ -57,9 +60,13 @@ describe('Time Repair Crew TV', () => {
     for (const view of views) {
       rerender(<TimecrewTv room={room(n)} game={view} hideAnswer={vi.fn()} />);
       expect(screen.getByTestId('timecrew-board')).toBeTruthy();
-      expect(screen.getByRole('img', { name: /^GUS/ })).toBeTruthy();
-      const standings = screen.getByRole('list', { name: theme.screens.standings });
-      expect(standings.querySelectorAll('li')).toHaveLength(n);
+      expect(screen.getAllByRole('img', { name: /^GUS/ }).length).toBeGreaterThan(0);
+      if (onBoard(view.phase)) {
+        const standings = screen.getByRole('list', { name: theme.screens.standings });
+        expect(standings.querySelectorAll('li')).toHaveLength(n);
+      } else if (view.phase !== 'audit' && view.phase !== 'over') {
+        expect(screen.getByTestId('mission-stage')).toBeTruthy();
+      }
       // The board side never names an item: who holds what is private.
       const board = screen.getByTestId('timecrew-board').textContent ?? '';
       for (const item of ITEM_IDS) expect(board).not.toContain(theme.items[item].name);
@@ -69,11 +76,14 @@ describe('Time Repair Crew TV', () => {
     expect(seen.has('mission')).toBe(true);
   });
 
-  it('shows the plain screen over the board for phases the board does not tell yet', () => {
+  it('hands the stage to the mission, named, with no debug panel', () => {
     const views = engineViews(4, 2, 1);
     const mission = views.find((v) => v.phase === 'mission')!;
     render(<TimecrewTv room={room(4)} game={mission} hideAnswer={vi.fn()} />);
-    expect(screen.getAllByText(new RegExp(theme.phases.mission)).length).toBeGreaterThan(0);
+    const stage = screen.getByTestId('mission-stage');
+    const id = stage.getAttribute('data-mission') as keyof typeof theme.missions;
+    expect(stage.textContent).toContain(theme.missions[id].name);
+    expect(screen.queryByText(theme.screens.endGame)).toBeNull();
   });
 
   it('gives GUS a mood for every kind of moment', () => {

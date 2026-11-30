@@ -21,7 +21,7 @@ import {
 
 export * from './ids.js';
 export * from './rules.js';
-export { theme } from './theme.js';
+export { theme, type GusLine, type GusLineContext, type GusMoodId } from './theme.js';
 export {
   ROOM_ACTOR,
   actionSchema,
@@ -86,6 +86,7 @@ export function createTimecrewModule(config: EngineConfig = defaultConfig): Time
       playerId: ROOM_ACTOR,
       action: { type: 'hideAnswer', answerId },
     }),
+    skipStage: () => ({ playerId: ROOM_ACTOR, action: { type: 'skip' } }),
     carryOptions: (state) => ({ usedPromptIds: [...state.usedPromptIds] }),
     lobbyOptions: (options, seats, rng, reshuffle) => {
       const ids = seats.map((seat) => seat.id);

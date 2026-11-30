@@ -13,6 +13,7 @@ import { TIMES, TRUTH_POINTS } from '../rules.js';
 import { theme } from '../theme.js';
 import { fair, rankByScore } from './creative.js';
 import type { MissionAction, MissionEntrant, MissionEntry, MissionModule } from './types.js';
+import type { FakeHistoryPublicView } from './public-views.js';
 import {
   addAnswer,
   addPick,
@@ -334,21 +335,22 @@ export const fakeHistoryMission: MissionModule<FakeState> = {
   },
 
   publicView(s) {
-    const base = { stage: s.stage, promptText: s.promptText };
     switch (s.stage) {
       case 'write':
       case 'crewPick':
-        return { ...base, ...writingPublic(s) };
+        return writingPublic(s) satisfies FakeHistoryPublicView;
       case 'pick':
         return {
-          ...base,
+          stage: s.stage,
+          promptText: s.promptText,
           options: visible(s).map((o) => ({ id: o.id, text: o.text })),
           done: [...s.done].sort(),
-        };
+        } satisfies FakeHistoryPublicView;
       case 'reveal':
       case 'done':
         return {
-          ...base,
+          stage: s.stage,
+          promptText: s.promptText,
           truth: optionText(s.truth, s.tone),
           options: visible(s).map((o) => ({
             id: o.id,
@@ -358,7 +360,7 @@ export const fakeHistoryMission: MissionModule<FakeState> = {
             pickedBy: pickersOf(s, o),
           })),
           placement: rankByScore(entries(s)),
-        };
+        } satisfies FakeHistoryPublicView;
     }
   },
 

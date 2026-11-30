@@ -1,18 +1,28 @@
 import { theme, type Phase, type TimecrewHostView } from '@partybox/timecrew/client';
-import { memo, useMemo } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useMemo } from 'react';
+import { Stage } from '../../components/Stage';
 import type { HostScreenProps } from '../registry';
 import { Board } from './board/Board';
-import { FixTokenMark } from './board/art/Tokens';
 import type { BoardLayout } from './board/layout';
 import type { BoardStep } from './board/steps';
 import { useBoardMotion, type BoardFrame, type BoardMotionOptions } from './board/useBoardMotion';
 import { Gus, type GusMood } from './Gus';
-import { PawnToken } from './Pawn';
-import { Countdown } from './shared';
-import { TimecrewDebugHost } from './TimecrewDebugHost';
-import { colors, fonts, pawnStyle } from './tokens';
+import { useSecondsLeft } from './shared';
+import { colors, ease, fonts } from './tokens';
+import { AuditScreen } from './tv/AuditScreen';
+import { gusHerald, useGusHerald, enableGus, type GusShown } from './tv/herald';
+import { HideProvider } from './tv/hide';
+import { railBox, RAIL_SHARE } from './tv/layout';
+import { hideable, tvMission } from './tv/mission-view';
+import { MissionStage } from './tv/MissionStage';
+import { TimecrewSettings } from './tv/Settings';
+import { useBoardSounds } from './tv/sound';
+import { useSpotlightClock } from './tv/spotlight';
+import { StandingsRail } from './tv/StandingsRail';
+import { useHeraldState } from '../../lib/herald';
 
-/** Phases the board itself tells; the others show their plain screen over it until T5. */
+/** Phases the board tells. Missions, duels and the audit take over the stage. */
 const BOARD_PHASES: readonly Phase[] = [
   'paradox',
   'roll',
@@ -22,6 +32,7 @@ const BOARD_PHASES: readonly Phase[] = [
   'choices',
   'repair',
 ];
+const MISSION_PHASES: readonly Phase[] = ['mission', 'duelWrite', 'duel'];
 
 /** GUS reacts to what is on screen, and is bored the rest of the time. */
 export function moodFor(step: BoardStep | null, phase: Phase): GusMood {
@@ -35,120 +46,71 @@ export function moodFor(step: BoardStep | null, phase: Phase): GusMood {
   return 'bored';
 }
 
-const Standings = memo(function Standings({
-  view,
-  frame,
-  height,
-}: {
-  view: TimecrewHostView;
-  frame: BoardFrame;
-  height: number;
-}) {
-  const n = view.contestants.length;
-  const rows = Math.max(1, Math.min(n, 5));
-  const cols = Math.ceil(n / rows);
-  const rowH = Math.min(height / rows, height * 0.3);
-  const font = Math.max(12, rowH * 0.42);
-  return (
-    <ol
-      aria-label={theme.screens.standings}
-      className="grid h-full content-center gap-x-4"
-      style={{
-        gridTemplateRows: `repeat(${rows}, ${rowH}px)`,
-        gridAutoFlow: 'column',
-        gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-      }}
-    >
-      {view.contestants.map((c, i) => (
-        <li
-          key={c.id}
-          className="flex min-w-0 items-center gap-2"
-          style={{ fontSize: font, color: colors.paper }}
-        >
-          <span className="shrink-0">
-            <PawnToken style={pawnStyle(i)} size={rowH * 0.78} />
-          </span>
-          <span className="min-w-0 flex-1 truncate font-semibold">{c.name}</span>
-          <span
-            className="tabular-nums"
-            style={{ color: colors.brass }}
-            aria-label={theme.screens.chronons(frame.scene.chronons[c.id] ?? c.chronons)}
-          >
-            {frame.scene.chronons[c.id] ?? c.chronons}
-          </span>
-          <span
-            className="flex items-center gap-0.5 tabular-nums"
-            aria-label={theme.screens.tokens(frame.scene.tokens[c.id] ?? c.tokens)}
-          >
-            <svg width={font} height={font} viewBox="0 0 100 100" aria-hidden="true">
-              <FixTokenMark />
-            </svg>
-            {frame.scene.tokens[c.id] ?? c.tokens}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-});
-
 function CenterBand({
   view,
   frame,
   layout,
   code,
+  gus,
 }: {
   view: TimecrewHostView;
   frame: BoardFrame;
   layout: BoardLayout;
   code: string;
+  gus?: GusShown;
 }) {
   const { h, w } = layout.center;
-  const gus = h * 0.86;
-  const title = Math.max(14, h * 0.1);
-  const body = Math.max(14, h * 0.085);
+  const left = w * (1 - RAIL_SHARE) - 24;
+  const step = frame.playing?.step ?? null;
+  // A board step drives GUS's face while it plays; otherwise his line's mood does.
+  const mood = step ? moodFor(step, view.phase) : (gus?.mood ?? moodFor(null, view.phase));
+  const secondsLeft = useSecondsLeft(view.timer.deadline);
+  const rail = railBox(layout.center);
   return (
-    <div
-      className="flex h-full items-center gap-[2%] px-[1.5%]"
-      style={{ fontFamily: fonts.text.join(',') }}
-    >
-      <div className="shrink-0">
-        <Gus mood={moodFor(frame.playing?.step ?? null, view.phase)} size={gus} />
+    <div className="relative h-full" style={{ fontFamily: fonts.text.join(',') }}>
+      <div className="absolute flex h-full items-center gap-4 pl-4" style={{ width: left }}>
+        <div className="shrink-0">
+          <Gus mood={mood} size={h * 0.44} />
+        </div>
+        <div className="flex min-w-0 flex-col justify-center gap-2">
+          <p
+            className="flex items-baseline gap-3"
+            style={{ fontSize: 27, color: colors.paperDim, lineHeight: 1 }}
+          >
+            <span style={{ fontFamily: fonts.display.join(','), color: colors.mint }}>
+              {theme.screens.round(view.round, view.rounds)}
+            </span>
+            <span style={{ letterSpacing: '0.15em' }}>{code}</span>
+          </p>
+          <p
+            data-testid="caption"
+            aria-live="polite"
+            className="line-clamp-3 rounded-2xl px-3 py-2 [text-wrap:pretty]"
+            style={{ fontSize: 27, background: colors.paper, color: colors.ink, lineHeight: 1.15 }}
+          >
+            {gus?.caption ?? view.herald}
+          </p>
+          <p
+            className="flex flex-wrap items-baseline gap-x-3 tabular-nums"
+            style={{ fontSize: 27, color: colors.paperDim, lineHeight: 1.1, fontStretch: '85%' }}
+          >
+            <span className="whitespace-nowrap">
+              <b style={{ color: colors.brass }}>{view.tokenPrice}</b> {theme.currency.many}
+            </span>
+            <span className="truncate" style={{ color: colors.signal, fontWeight: 700 }}>
+              {theme.eras[view.anomaly.era].name}
+            </span>
+            {secondsLeft !== null && (
+              <span role="timer">{theme.screens.secondsLeft(secondsLeft)}</span>
+            )}
+          </p>
+        </div>
       </div>
-      <div className="flex min-w-0 flex-col justify-center gap-2" style={{ width: w * 0.3 }}>
-        <p
-          style={{
-            fontFamily: fonts.display.join(','),
-            fontSize: title,
-            color: colors.mint,
-            lineHeight: 1,
-          }}
-        >
-          {theme.screens.round(view.round, view.rounds)}
-        </p>
-        <p
-          className="rounded-2xl px-4 py-2 [text-wrap:pretty]"
-          style={{ fontSize: body, background: colors.paper, color: colors.ink, lineHeight: 1.25 }}
-        >
-          {view.herald}
-        </p>
-        <p
-          className="flex flex-wrap gap-x-4 tabular-nums"
-          style={{ fontSize: body * 0.8, color: colors.paperDim }}
-        >
-          <span>
-            {theme.screens.price}: <b style={{ color: colors.brass }}>{view.tokenPrice}</b>
-          </span>
-          <span>
-            {theme.screens.anomaly}:{' '}
-            <b style={{ color: colors.signal }}>{theme.eras[view.anomaly.era].name}</b>
-          </span>
-          <Countdown deadline={view.timer.deadline} />
-          <span style={{ letterSpacing: '0.2em' }}>{code}</span>
-        </p>
-      </div>
-      <div className="h-full min-w-0 flex-1 py-[1%]">
-        <Standings view={view} frame={frame} height={h * 0.92} />
-      </div>
+      <StandingsRail
+        view={view}
+        frame={frame}
+        box={{ x: rail.x - layout.center.x, y: rail.y - layout.center.y, w: rail.w, h: rail.h }}
+      />
     </div>
   );
 }
@@ -157,13 +119,16 @@ function CenterBand({
 export function TimecrewBoardScreen({
   view,
   code,
-  motion,
+  motion: motionOptions,
+  gus,
 }: {
   view: TimecrewHostView;
   code: string;
   motion?: BoardMotionOptions;
+  gus?: GusShown;
 }) {
-  const frame = useBoardMotion(view, motion);
+  const frame = useBoardMotion(view, motionOptions);
+  useBoardSounds(frame);
   const names = useMemo(
     () => new Map(view.contestants.map((c) => [c.id, c.name])),
     [view.contestants],
@@ -172,28 +137,132 @@ export function TimecrewBoardScreen({
     <Board
       frame={frame}
       names={names}
-      center={(layout) => <CenterBand view={view} frame={frame} layout={layout} code={code} />}
+      center={(layout) => (
+        <CenterBand view={view} frame={frame} layout={layout} code={code} gus={gus} />
+      )}
     />
+  );
+}
+
+/** Until the herald is enabled, a quiet button on the TV wakes GUS and the sounds. */
+function EnableTap() {
+  const { enabled } = useHeraldState();
+  if (enabled) return null;
+  return (
+    <button
+      type="button"
+      onClick={enableGus}
+      className="min-h-14 rounded-full px-6 text-[27px] font-semibold transition-transform duration-150 ease-out active:scale-[0.96] focus-visible:outline focus-visible:outline-4"
+      style={{
+        background: colors.mint,
+        color: colors.ink,
+        outlineColor: colors.glow,
+        fontFamily: fonts.text.join(','),
+      }}
+    >
+      {theme.tv.enable}
+    </button>
   );
 }
 
 export function TimecrewTv(props: HostScreenProps) {
   const view = props.game as TimecrewHostView;
+  const code = props.room.code;
+  const reduce = useReducedMotion();
+  useSpotlightClock();
+  const gus = useGusHerald(view, code);
+  const onMission = MISSION_PHASES.includes(view.phase);
   const onBoard = BOARD_PHASES.includes(view.phase);
+  const info = tvMission(view);
+  const canHide = !!info && hideable(info.shown);
+  const screen = onMission ? 'mission' : onBoard ? 'board' : 'audit';
   return (
-    <main
-      className="relative h-dvh w-full overflow-hidden"
-      style={{ background: colors.consoleDeep }}
-    >
-      <TimecrewBoardScreen view={view} code={props.room.code} />
-      {!onBoard && (
-        <div
-          className="absolute inset-[4%] overflow-y-auto rounded-3xl p-10 text-white"
-          style={{ background: 'rgba(7,27,33,.94)' }}
-        >
-          <TimecrewDebugHost {...props} />
-        </div>
-      )}
-    </main>
+    <Stage className="" outerClassName="bg-black">
+      <main
+        className="relative h-full w-full overflow-hidden"
+        style={{ background: colors.consoleDeep }}
+      >
+        <HideProvider hideAnswer={props.hideAnswer} active={canHide}>
+          {/* The board stays mounted so its motion and standings keep up during missions. */}
+          <div className="absolute inset-0" style={{ visibility: onBoard ? 'visible' : 'hidden' }}>
+            <TimecrewBoardScreen view={view} code={code} gus={gus} />
+          </div>
+          <AnimatePresence initial={false}>
+            {screen !== 'board' && (
+              <motion.div
+                key={screen}
+                className="absolute inset-0"
+                initial={reduce ? false : { scale: 1.04, y: 30 }}
+                animate={{ scale: 1, y: 0 }}
+                exit={reduce ? undefined : { scale: 0.98, opacity: 0.4 }}
+                transition={{ duration: 0.45, ease: ease.outQuint }}
+                style={{ background: colors.consoleDeep }}
+              >
+                {screen === 'mission' ? (
+                  <MissionStage view={view} room={code} gus={gus} />
+                ) : (
+                  <AuditStage view={view} room={code} gus={gus} />
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+          <div className="absolute right-6 top-5 z-[150] flex items-center gap-4">
+            <EnableTap />
+            <TimecrewSettings
+              newRoom={props.newRoom}
+              endGame={props.endGame}
+              skipStage={props.skipStage}
+              canSkip={onMission}
+              canHide={canHide}
+            />
+          </div>
+          {props.hostError && (
+            <button
+              type="button"
+              role="alert"
+              onClick={props.clearHostError}
+              className="absolute bottom-32 left-1/2 z-[150] -translate-x-1/2 rounded-2xl px-6 py-3 text-[28px]"
+              style={{
+                background: colors.signal,
+                color: colors.ink,
+                fontFamily: fonts.text.join(','),
+              }}
+            >
+              {theme.tv.error}: {props.hostError}
+            </button>
+          )}
+        </HideProvider>
+      </main>
+    </Stage>
+  );
+}
+
+function AuditStage({ view, room, gus }: { view: TimecrewHostView; room: string; gus: GusShown }) {
+  return (
+    <>
+      <AuditScreen view={view} room={room} gus={gusHerald(room)} />
+      <AuditGus view={view} gus={gus} />
+    </>
+  );
+}
+
+function AuditGus({ view, gus }: { view: TimecrewHostView; gus: GusShown }) {
+  return (
+    <div className="absolute bottom-3 left-8 right-8 flex items-center gap-5">
+      <Gus mood={gus.mood ?? 'proud'} size={92} />
+      <p
+        data-testid="caption"
+        aria-live="polite"
+        className="flex-1 rounded-2xl px-6 py-3"
+        style={{
+          fontFamily: fonts.text.join(','),
+          fontSize: 30,
+          background: colors.paper,
+          color: colors.ink,
+        }}
+      >
+        {gus.caption ?? view.herald}
+      </p>
+    </div>
   );
 }

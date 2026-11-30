@@ -143,7 +143,7 @@ Rulings for cases the design above leaves open. The engine and tests follow them
 5. Stages: Paradox Event (rounds 4 and 8 only), roll, boost, forks, movement and space effects, space choices, mission, duels, repair. After the last repair: audit, then the end.
 6. Timers are engine state. The room sends `tick` with a timestamp; the first tick after a stage opens starts its deadline, and a later tick at or past the deadline applies the stage's default. A stage ends early once everyone has acted.
 7. Times: roll 15 s (then rolled for you), boost 10 s, fork 10 s (random path), space choices 15 s, duel writing 25 s, repair 30 s, Paradox Event and space results 8 s, each audit step 6 s. A stage with nothing to decide is skipped, except the repair and result displays.
-8. `tick` and `hideAnswer` come from the room only; players cannot send them.
+8. `tick`, `hideAnswer` and `skip` come from the room only; players cannot send them.
 
 ### Anomaly and repair
 
@@ -232,6 +232,8 @@ Rulings for cases the design above leaves open. The engine and tests follow them
 ### Room
 
 57. The room finishes a ballot for players with nothing to vote on, but only once every player still waited on is in that position, in the same step as the last real vote. Finishing them sooner would list exactly those players as done (see note 30).
+
+58. The host can skip a stuck mission or duel stage. `skip` does exactly what the stage's timer running out would do (its default applies, then the next stage starts), at once. It is accepted only during `mission`, `duelWrite` and `duel`; any other phase is the wrong phase.
 
 ### Phones
 

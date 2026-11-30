@@ -574,12 +574,36 @@ describe('RoomService game timers and options', () => {
     expect(state().usedPromptIds).toEqual(used);
   });
 
+  it('lets the host skip a stuck mission stage, and only then', () => {
+    const store = new MemoryRoomStore();
+    const rooms = new RoomService({
+      store,
+      games: createGameRegistry({ devTools: true }),
+      defaultGameId: DEFAULT_GAME_ID,
+    });
+    const { code } = ok(rooms.createRoom('timecrew'));
+    expect(errorCode(rooms.skipStage(code))).toBe('wrong_phase');
+    for (let i = 0; i < 3; i++) ok(rooms.addBot(code));
+    ok(rooms.devStart(code));
+    type Seen = { phase: string; mission: { data: unknown } | null };
+    const state = () => store.get(code)!.game!.state as Seen;
+    expect(errorCode(rooms.skipStage(code))).toBe('wrong_phase');
+    for (let i = 0; state().phase !== 'mission'; i++) {
+      expect(i).toBeLessThan(80);
+      rooms.tick(code, rooms.clockTimer(code)!.deadline);
+    }
+    const before = JSON.stringify(state().mission);
+    ok(rooms.skipStage(code));
+    expect(JSON.stringify(state().mission)).not.toBe(before);
+  });
+
   it('leaves other games without reshuffling or hiding', () => {
     const { rooms, code } = setup('diwan');
     expect(errorCode(rooms.reshuffle(code))).toBe('invalid_options');
     for (let i = 0; i < 5; i++) ok(rooms.addBot(code));
     ok(rooms.devStart(code));
     expect(errorCode(rooms.hideAnswer(code, 'a1'))).toBe('invalid_action');
+    expect(errorCode(rooms.skipStage(code))).toBe('invalid_action');
     expect(rooms.clockTimer(code)).toBeNull();
     expect(rooms.availableGames().map((g) => [g.id, g.maxPlayers])).toEqual([
       ['diwan', 10],

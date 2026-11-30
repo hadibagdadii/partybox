@@ -22,6 +22,8 @@ import { starterPrompts } from './prompts/index.js';
 import { atRealMission, padded } from './test-kit.js';
 import { explainItToMission } from './missions/index.js';
 import type { TimecrewState } from './state.js';
+import { ROOM_ACTOR } from './actions.js';
+import { theme } from './theme.js';
 
 /** Plays an empty mission, leaving the queued duels to run with these purses. */
 function atDuel(
@@ -274,5 +276,42 @@ describe('the duel cap', () => {
     const s = timeout(timeout(land(8, 6)));
     expect(s.phase).toBe('mission');
     expect(game.waitingOn!(s)).toHaveLength(8);
+  });
+});
+
+describe('host skip', () => {
+  const skip = (s: TimecrewState) => act(s, ROOM_ACTOR, { type: 'skip' });
+  const same = (a: TimecrewState, b: TimecrewState) => {
+    expect(a.phase).toBe(b.phase);
+    expect(a.mission).toEqual(b.mission);
+    expect(a.duelMissions).toEqual(b.duelMissions);
+    expect(a.contestants).toEqual(b.contestants);
+  };
+
+  it('ends each duel stage exactly as its timer would', () => {
+    let s = write(atDuel([[pid(0), pid(1)]], [0, 10, 0, 0]), pid(0), 'mine');
+    expect(s.phase).toBe('duelWrite');
+    same(skip(s), timeout(s));
+    s = timeout(s);
+    expect(s.phase).toBe('duel');
+    same(skip(s), timeout(s));
+  });
+
+  it('comes from the room only, and only in a mission or duel', () => {
+    const s = atMission(4);
+    expect(errorOf(s, pid(0), { type: 'skip' })).toBe(theme.errors.roomOnly);
+    expect(errorOf(newGame(4), ROOM_ACTOR, { type: 'skip' })).toBe(theme.errors.wrongPhase);
+  });
+
+  it('moves a mission from writing to voting, and a ballot to its reveal', () => {
+    let s = atMission(4);
+    const stage = creative(s).stage;
+    expect(stage).toBe('write');
+    s = write(write(write(s, pid(0), 'a'), pid(1), 'b'), pid(2), 'c');
+    same(skip(s), timeout(s));
+    s = skip(s);
+    expect(creative(s).stage).not.toBe('write');
+    const after = skip(s);
+    same(after, timeout(s));
   });
 });

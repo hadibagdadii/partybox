@@ -16,6 +16,13 @@ import type {
   MissionEntry,
   MissionModule,
 } from './types.js';
+import type {
+  BrainAnswerPublicView,
+  BrainPuzzleView,
+  BrainRevealPublicView,
+  BrainSolutionView,
+  BrainValue,
+} from './public-views.js';
 
 export interface BrainResponse<V = unknown> {
   playerId: string;
@@ -45,7 +52,7 @@ export interface Mark {
   key: number;
 }
 
-export interface BrainSpec<P, X, V> {
+export interface BrainSpec<P, X, V extends Exclude<BrainValue, null>> {
   id: string;
   stepMs: number;
   /** Timed steps, one answer each. */
@@ -58,9 +65,9 @@ export interface BrainSpec<P, X, V> {
   /** `values` has one slot per step; unanswered steps are undefined. */
   mark(solution: X, values: (V | undefined)[]): Mark;
   /** The part of the puzzle on screen at this step; `null` step means all of it. */
-  shownPuzzle(puzzle: P, step: number | null): object;
+  shownPuzzle(puzzle: P, step: number | null): BrainPuzzleView;
   /** The solution as shown at the reveal. */
-  shownSolution(puzzle: P, solution: X): object;
+  shownSolution(puzzle: P, solution: X): BrainSolutionView;
   /** Answers a dev bot might give. Must never depend on the solution. */
   samples(puzzle: P): Answer[];
 }
@@ -68,7 +75,7 @@ export interface BrainSpec<P, X, V> {
 /** Room for this many answers before arrival order could outweigh accuracy. */
 const SPEED_SCALE = 10_000;
 
-export function createBrainMission<P, X, V>(
+export function createBrainMission<P, X, V extends Exclude<BrainValue, null>>(
   spec: BrainSpec<P, X, V>,
 ): MissionModule<BrainState<P, X, V>> {
   type S = BrainState<P, X, V>;
@@ -192,10 +199,11 @@ export function createBrainMission<P, X, V>(
           answered: members(s)
             .filter((id) => answered(s, id, s.step))
             .sort(),
-        };
+        } satisfies BrainAnswerPublicView;
       }
       return {
-        ...base,
+        stage: s.stage,
+        promptText: s.promptText,
         steps: spec.steps,
         puzzle: spec.shownPuzzle(s.puzzle, null),
         solution: spec.shownSolution(s.puzzle, s.solution),
@@ -209,7 +217,7 @@ export function createBrainMission<P, X, V>(
           };
         }),
         placement: rankByScore(entries(s)),
-      };
+      } satisfies BrainRevealPublicView;
     },
 
     privateView: (s, playerId) => ({

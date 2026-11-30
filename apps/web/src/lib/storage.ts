@@ -97,6 +97,11 @@ export const cambioPrefs = {
   setSoundMuted: (muted: boolean) => write('partybox:cambio:soundMuted', muted ? '1' : '0'),
 };
 
+export const timecrewPrefs = {
+  soundMuted: () => read('partybox:timecrew:soundMuted') === '1',
+  setSoundMuted: (muted: boolean) => write('partybox:timecrew:soundMuted', muted ? '1' : '0'),
+};
+
 const draftPrefix = (seatKey: string) => `${seatKey}:draft:`;
 
 function keysWith(prefix: string): string[] {

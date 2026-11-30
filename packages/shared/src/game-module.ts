@@ -68,6 +68,8 @@ export interface GameModule<State, Action, Event, HostView, PlayerView, Options 
   autoActions?(state: State): PlayerAction<Action>[];
   /** The room action that takes an answer off the table; only games the host can moderate. */
   hideAnswer?(answerId: string): PlayerAction<Action>;
+  /** The room action that ends a stuck stage now, as if its timer ran out; only games the host can moderate. */
+  skipStage?(): PlayerAction<Action>;
   /** Options to carry into the room's next game, such as the prompts already played. */
   carryOptions?(state: State): Partial<Options>;
   /**

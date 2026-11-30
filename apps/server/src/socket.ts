@@ -344,6 +344,11 @@ export function registerSocketHandlers(
       asHost(socket, ack, (code) => rooms.hideAnswer(code, input.answerId));
     });
 
+    socket.on('game:skip', (payload, ack) => {
+      if (!parse(emptySchema, payload)) return replier(ack)(invalidPayload);
+      asHost(socket, ack, (code) => rooms.skipStage(code));
+    });
+
     socket.on('room:reshuffle', (payload, ack) => {
       if (!parse(emptySchema, payload)) return replier(ack)(invalidPayload);
       asHost(socket, ack, (code) => rooms.reshuffle(code));

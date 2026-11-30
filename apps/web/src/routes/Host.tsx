@@ -99,6 +99,13 @@ export function Host() {
     });
   };
 
+  const skipStage = () => {
+    setError(null);
+    socket.emit('game:skip', {}, (result) => {
+      if (!result.ok) setError(result.error.message);
+    });
+  };
+
   const Tutorial =
     view.room.phase === 'lobby' && view.room.tutorial && !debug && screens?.HostTutorial;
   if (Tutorial) {
@@ -119,6 +126,9 @@ export function Host() {
           newRoom={forget}
           endGame={endGame}
           hideAnswer={hideAnswer}
+          skipStage={skipStage}
+          hostError={error}
+          clearHostError={() => setError(null)}
         />
         {!connected && <Reconnecting />}
       </>

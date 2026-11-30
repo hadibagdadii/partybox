@@ -118,6 +118,423 @@ const phases = {
   over: 'Game over',
 } satisfies Record<Phase, string>;
 
+/** GUS's face for a line. The TV draws one face per mood. */
+export type GusMoodId = 'bored' | 'smug' | 'panicked' | 'proud';
+
+/**
+ * What a GUS line may mention. `who` is already worded for the batch: one name, two names, or
+ * "Four interns" (see `theme.tv.who`), so every line reads right for one player or many.
+ */
+export interface GusLineContext {
+  who: string;
+  n: number;
+  extra: string;
+}
+
+export interface GusLine {
+  mood: GusMoodId;
+  say: (c: GusLineContext) => string;
+}
+
+const line = (mood: GusMoodId, say: (c: GusLineContext) => string): GusLine => ({ mood, say });
+const fixed = (mood: GusMoodId, text: string): GusLine => line(mood, () => text);
+
+const NUMBER_WORDS = [
+  'Zero',
+  'One',
+  'Two',
+  'Three',
+  'Four',
+  'Five',
+  'Six',
+  'Seven',
+  'Eight',
+  'Nine',
+  'Ten',
+  'Eleven',
+  'Twelve',
+  'Thirteen',
+  'Fourteen',
+  'Fifteen',
+  'Sixteen',
+  'Seventeen',
+  'Eighteen',
+  'Nineteen',
+  'Twenty',
+] as const;
+
+/** "Ada", "Ada and Bo", or "Four interns" for three or more. */
+function who(names: readonly string[]): string {
+  if (names.length === 0) return 'Nobody';
+  if (names.length === 1) return names[0]!;
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${NUMBER_WORDS[names.length] ?? names.length} interns`;
+}
+
+/**
+ * GUS's spoken lines, by category. Frequent ones have at least six variants so a game rarely hears
+ * the same joke twice; rare ones (Paradox Events, awards, the ending) have two or three.
+ */
+const gusLines = {
+  rollHigh: [
+    line('smug', (c) => `${c.who}: big roll. Try not to trip.`),
+    line('bored', (c) => `A ${c.extra}. ${c.who} thinks this makes them special.`),
+    line('smug', (c) => `${c.who} rolled high. The universe owes me money now.`),
+    line('bored', (c) => `${c.extra}. Show-off.`),
+    line('smug', (c) => `${c.who}, sprinting through history. Mind the pyramids.`),
+    line('bored', (c) => `Big numbers from ${c.who}. Big feelings, probably.`),
+  ],
+  rollLow: [
+    line('smug', (c) => `${c.who} rolled a ${c.extra}. Inspiring stuff.`),
+    line('smug', (c) => `${c.who}: a ${c.extra}. Snails send their regards.`),
+    line('bored', (c) => `${c.extra}. ${c.who} is in no hurry. Neither is history.`),
+    line('smug', (c) => `A ${c.extra} for ${c.who}. Glaciers have more ambition.`),
+    line('bored', (c) => `${c.who} shuffles forward. Riveting.`),
+    line('smug', (c) => `${c.extra}. ${c.who} is taking the scenic route.`),
+  ],
+  rollMixed: [
+    fixed('bored', 'Everyone moved. Some of you even on purpose.'),
+    fixed('bored', 'Pawns in motion. Paperwork in triplicate.'),
+    fixed('smug', 'Dice rolled. Dignity did not.'),
+    fixed('bored', 'Off you go. Try not to cause another Bronze Age.'),
+    fixed('bored', 'Movement logged. Complaints will be ignored in order.'),
+    fixed('smug', 'Lovely spread of numbers. Shame about the people.'),
+  ],
+  chronon: [
+    line('bored', (c) => `${c.who} found chronons on the floor. Finders keepers.`),
+    line('bored', (c) => `Free chronons for ${c.who}. Don't get used to it.`),
+    line('smug', (c) => `${c.who}: paid for standing still. Very on brand.`),
+    line('bored', (c) => `${c.who} pockets some time. Spend it wisely. You won't.`),
+    line('bored', (c) => `Payday for ${c.who}. Accounting is weeping.`),
+    line('smug', (c) => `${c.who} got richer. History got no better.`),
+  ],
+  glitch: [
+    line('smug', (c) => `${c.who} hit a Glitch. Chronons gone. Lesson not learned.`),
+    line('panicked', (c) => `Glitch! ${c.who} just leaked money into the void.`),
+    line('smug', (c) => `${c.who}: Glitch. The machine thanks you for your donation.`),
+    line('smug', (c) => `Ouch, ${c.who}. That one's coming out of your pension.`),
+    line('panicked', (c) => `${c.who} stepped on a Glitch. Please stop doing that.`),
+    line('smug', (c) => `A Glitch for ${c.who}. I'd say sorry, but I'm not.`),
+  ],
+  wormhole: [
+    line('panicked', (c) => `${c.who} hit Wormholes. Enjoy the nausea.`),
+    line('panicked', (c) => `Wormhole! ${c.who} is somewhere else now. Somewhen else.`),
+    line('smug', (c) => `${c.who}: wormholed. Your luggage stays here.`),
+    line('panicked', (c) => `${c.who} went through a Wormhole. Count your limbs.`),
+    line('smug', (c) => `Goodbye, ${c.who}. Postcards appreciated.`),
+    line('panicked', (c) => `${c.who} got spaghettified. Briefly. Mostly fine.`),
+  ],
+  shop: [
+    line('smug', (c) => `${c.who} found the Gadget Shop. Wallets, brace.`),
+    line('bored', (c) => `Shopping, ${c.who}? During a temporal crisis? Sure.`),
+    line('smug', (c) => `${c.who} is browsing. No refunds across centuries.`),
+    line('bored', (c) => `Gadget Shop for ${c.who}. Everything is slightly cursed.`),
+    line('smug', (c) => `${c.who}: retail therapy. History can wait.`),
+    line('bored', (c) => `The Gadget Shop welcomes ${c.who}. Mostly their money.`),
+  ],
+  paradox: [
+    line('panicked', (c) => `${c.who} hit a Paradox. Wallets swapped. Don't think about it.`),
+    line('smug', (c) => `Paradox! ${c.who} now has someone else's money. Lovely.`),
+    line('panicked', (c) => `${c.who}: Paradox space. Your purse is a stranger's now.`),
+    line('smug', (c) => `${c.who} swapped chronons. One of you is about to be sad.`),
+    line('panicked', (c) => `Paradox for ${c.who}. Causality filed a complaint.`),
+    line('smug', (c) => `${c.who} traded fortunes. Nobody asked, as usual.`),
+  ],
+  duel: [
+    line('smug', (c) => `${c.who} landed on a Duel. Pick a fight. Pick it well.`),
+    line('smug', (c) => `Duel space, ${c.who}. Someone is about to be humbled.`),
+    line('bored', (c) => `${c.who} gets to challenge someone. Pettiness: enabled.`),
+    line('smug', (c) => `${c.who}: Duel. Choose your victim. I mean opponent.`),
+    line('smug', (c) => `Ah, ${c.who}. A Duel. Violence, but with words.`),
+    line('bored', (c) => `${c.who} may start a duel. HR will not be informed.`),
+  ],
+  gus: [
+    line('smug', (c) => `${c.who} drew one of my cards. ${c.extra}`),
+    line('smug', (c) => `GUS Says, ${c.who}: ${c.extra}`),
+    line('bored', (c) => `My card, ${c.who}. ${c.extra}`),
+    line('smug', (c) => `${c.who}, I made this card myself. ${c.extra}`),
+    line('smug', (c) => `For ${c.who}, from me: ${c.extra}`),
+    line('bored', (c) => `${c.who} drew a card. ${c.extra}`),
+  ],
+  revealCreative: [
+    fixed('smug', "Votes are in. Let's see who you're secretly friends with."),
+    fixed('bored', 'The people have spoken. The people are wrong, but here it is.'),
+    fixed('smug', 'Results. Brace for opinions.'),
+    fixed('bored', 'Counting votes. Counting my regrets.'),
+    fixed('smug', 'Time to unmask the authors. Some of you should be nervous.'),
+    fixed('proud', 'Democracy, in action. Briefly.'),
+  ],
+  revealFakeHistory: [
+    fixed('smug', 'The truth, at last. Let us count the fooled.'),
+    fixed('smug', 'Here is what really happened. Several of you were very wrong.'),
+    fixed('proud', 'History, corrected. Liars, credited.'),
+    fixed('smug', "Who fell for it? Everyone. It's always everyone."),
+    fixed('bored', 'The real answer. Try to act surprised.'),
+    fixed('smug', 'Fake news, and the names of everyone who believed it.'),
+  ],
+  revealBrain: [
+    fixed('bored', "The answer. It was in a book. You've heard of books?"),
+    fixed('smug', 'Correct answer incoming. Prepare to be humbled.'),
+    fixed('proud', 'Here is the truth, peer-reviewed by me.'),
+    fixed('smug', 'Let us compare your guesses to reality. Reality wins.'),
+    fixed('bored', 'Grading. Mostly in red.'),
+    fixed('smug', 'Some of you were close. Some of you were in another century.'),
+  ],
+  revealDuel: [
+    fixed('smug', 'The crowd decides. Duelists, hold your dignity loosely.'),
+    fixed('smug', 'One winner, one lesson in humility.'),
+    fixed('bored', 'Votes counted. Wallets adjusted.'),
+    fixed('smug', 'And the slightly richer intern is...'),
+    fixed('proud', 'A clean fight. By your standards.'),
+    fixed('smug', 'Duel settled. Grudge not settled.'),
+  ],
+  tokenBought: [
+    line('proud', (c) => `${c.who} bought a Fix Token. Actual progress. Weird.`),
+    line('proud', (c) => `Repair logged for ${c.who}. I almost felt something.`),
+    line('proud', (c) => `${c.who} fixed the anomaly. The timeline sighs with relief.`),
+    line('smug', (c) => `${c.who}: Fix Token. Don't let it go to your head.`),
+    line('proud', (c) => `${c.who} paid up and patched history. Gold star.`),
+    line('proud', (c) => `A Fix Token for ${c.who}. The anomaly flees. Cowardly.`),
+  ],
+  cantAfford: [
+    line('smug', (c) => `${c.who} reached the anomaly. With no money. Bold.`),
+    line('smug', (c) => `${c.who} can't afford a fix. Window shopping, then.`),
+    line('bored', (c) => `${c.who}: anomaly found, wallet not.`),
+    line('smug', (c) => `${c.who} made it to the anomaly and just stood there. Broke.`),
+    line('smug', (c) => `No Fix Token for ${c.who}. Try being rich.`),
+    line('bored', (c) => `${c.who} arrived, short on chronons. Tragic.`),
+  ],
+  missionIntro: {
+    explainItTo: [
+      fixed('bored', 'Explain it to someone who was not there. Use small words.'),
+      fixed('smug', 'Explain history to a stranger. Nobody explained it to you.'),
+      fixed('bored', 'One sentence. Explain. Try not to make it worse.'),
+      fixed('smug', 'Explain It To... Go on. Patronize the past.'),
+      fixed('bored', 'Explaining time. My favorite thing to watch interns fail at.'),
+      fixed('smug', 'Explain it simply. You do simple so well.'),
+    ],
+    breakingNews: [
+      fixed('smug', 'Breaking News. Write the headline history deserves.'),
+      fixed('bored', 'Newsroom time. Accuracy optional, as usual.'),
+      fixed('smug', 'Headlines, please. Make the past regret it.'),
+      fixed('bored', 'Breaking News. Very breaking. Mostly broken.'),
+      fixed('smug', 'Write the next headline. Clickbait is encouraged.'),
+      fixed('bored', 'Extra, extra. Write all about it. Briefly.'),
+    ],
+    oneStarReview: [
+      fixed('smug', 'One-Star Review. Complain like a tourist with sunburn.'),
+      fixed('smug', "Review it. One star. Two if you're feeling generous. Don't."),
+      fixed('bored', 'Angry reviews, please. You are all naturals.'),
+      fixed('smug', 'Rate this era. Would not time travel again.'),
+      fixed('bored', 'One-Star Review. Ask to speak to the manager of history.'),
+      fixed('smug', 'Complaints time. Finally, your area of expertise.'),
+    ],
+    eraMashup: [
+      fixed('smug', 'Era Mashup. Glue two centuries together. What could go wrong.'),
+      fixed('bored', 'Invent something from both eras. The patent office is closed.'),
+      fixed('smug', 'Mashup time. Make an invention nobody asked for.'),
+      fixed('bored', 'Two eras, one terrible idea. Go.'),
+      fixed('smug', 'Pitch me a product. I will pretend to be impressed.'),
+      fixed('bored', 'Era Mashup. An investor pitch, but with dinosaurs.'),
+    ],
+    fakeHistory: [
+      fixed('smug', 'Fake History. Lie convincingly. You have practice.'),
+      fixed('smug', 'Write a fake fact. Fool your friends. Lose your friends.'),
+      fixed('bored', 'One of these will be true. The rest will be your lies.'),
+      fixed('smug', 'Fake History. Make the truth look boring.'),
+      fixed('smug', 'Write a lie that sounds like a textbook. Go.'),
+      fixed('bored', 'Time to rewrite history. Badly, I assume.'),
+    ],
+    timelineSort: [
+      fixed('bored', 'Timeline Sort. Earliest first. It is in the name.'),
+      fixed('smug', 'Put things in order. Like I wish you would with your lives.'),
+      fixed('bored', 'Sort the past. It got shuffled. Not my fault.'),
+      fixed('smug', 'Timeline Sort. Dates matter. Apparently.'),
+      fixed('bored', "First to last. Don't overthink it. Or underthink it."),
+      fixed('smug', 'Order, order. Earliest first, interns.'),
+    ],
+    estimate: [
+      fixed('bored', 'Estimate the Past. Closest number wins. Wild guesses lose.'),
+      fixed('smug', 'Guess a number. Embarrass yourself with precision.'),
+      fixed('bored', 'Estimation time. Show me your confidence. Then lose it.'),
+      fixed('smug', 'How many? Guess. Be wrong in an interesting way.'),
+      fixed('bored', 'A number, please. Ballpark. Big ballpark.'),
+      fixed('smug', "Estimate. I already know. You don't. Fun."),
+    ],
+    realOrRemix: [
+      fixed('smug', 'Real or Remix. Some of these I made up. Good luck.'),
+      fixed('smug', 'Truth or my fiction? I am a very good liar.'),
+      fixed('bored', 'Real or Remix. Ten seconds each. Think fast. Or at all.'),
+      fixed('smug', "Spot my fakes. You won't."),
+      fixed('bored', 'Five statements. Some real. Some mine. Choose.'),
+      fixed('smug', 'Real or Remix. History is weirder than my lies. Sometimes.'),
+    ],
+    anachronismHunt: [
+      fixed('panicked', "Anachronism Hunt. Something doesn't belong. Find it. Fast."),
+      fixed('smug', 'One thing here is from the wrong century. Like your haircut.'),
+      fixed('panicked', 'Find the intruder. Quickly. The timeline is itchy.'),
+      fixed('smug', 'Spot the anachronism. One guess. No pressure. Lots of pressure.'),
+      fixed('bored', 'Something is out of place. Besides you.'),
+      fixed('panicked', 'Hunt! The past has a stowaway.'),
+    ],
+    showdown: [
+      fixed('smug', 'Showdown. Two interns, one prompt, zero mercy.'),
+      fixed('smug', 'Duel time. Everyone else, judge harshly.'),
+      fixed('bored', 'Same prompt, two writers. May the less bad one win.'),
+      fixed('smug', 'Showdown. Put your chronons where your mouth is.'),
+      fixed('smug', 'A duel of wits. Bring yours, if you have one.'),
+      fixed('bored', 'Showdown. Winner takes the pot. Loser takes notes.'),
+    ],
+  },
+  paradoxEvent: {
+    swapEras: [
+      fixed('panicked', 'Paradox Event: Era Shuffle. Everyone swaps eras. I am panicking.'),
+      fixed('panicked', 'Era Shuffle! You are all somewhere else now. Find your shoes.'),
+      fixed('smug', 'Era Shuffle. Everyone swaps eras. I pressed a button. Oops.'),
+    ],
+    doublePrices: [
+      fixed('smug', 'Paradox Event: Inflation. Prices double. Blame the Romans.'),
+      fixed('smug', 'Inflation! Everything costs twice as much. Economics is fun.'),
+      fixed('bored', 'Inflation. Prices double. Your wallets were already sad.'),
+    ],
+    doublePayouts: [
+      fixed('proud', 'Paradox Event: Overtime. Mission payouts double. Earn it.'),
+      fixed('smug', 'Overtime! Double payouts. Management will deny this.'),
+      fixed('proud', 'Overtime. Payouts double. Look busy.'),
+    ],
+    freeItems: [
+      fixed('smug', 'Paradox Event: Lost and Found. Everyone gets a free item.'),
+      fixed('bored', 'Lost and Found. Free items. Nobody ask where they came from.'),
+      fixed('smug', 'Lost and Found! Free stuff. Probably not cursed.'),
+    ],
+  },
+  award: {
+    crowdFavorite: [
+      line('proud', (c) => `Crowd Favorite: ${c.who}. You bought votes, didn't you.`),
+      line('proud', (c) => `Most votes received: ${c.who}. Popularity, how quaint.`),
+    ],
+    bigBrain: [
+      line('proud', (c) => `Big Brain: ${c.who}. Showing off, as predicted.`),
+      line('proud', (c) => `${c.who} wins Big Brain. The rest of you, read a book.`),
+    ],
+    frequentFlyer: [
+      line('panicked', (c) => `Frequent Flyer: ${c.who}. Most Wormholes. Get a bucket.`),
+      line('smug', (c) => `${c.who}: Frequent Flyer. Most Wormholes. Seat 0A.`),
+    ],
+    bigSpender: [
+      line('smug', (c) => `Big Spender: ${c.who}. The economy thanks you.`),
+      line('smug', (c) => `${c.who} spent the most. Big Spender. Your wallet weeps.`),
+    ],
+    menace: [
+      line('smug', (c) => `Menace to History: ${c.who}. I'm not mad. I'm impressed.`),
+      line('panicked', (c) => `${c.who}: Menace to History. Please stop touching things.`),
+    ],
+    duelist: [
+      line('proud', (c) => `Duelist: ${c.who}. Most duels won. Lock up your chronons.`),
+      line('smug', (c) => `${c.who} wins Duelist. Picking fights, professionally.`),
+    ],
+    unluckyIntern: [
+      line('smug', (c) => `Unlucky Intern: ${c.who}. Most Glitches. Truly gifted.`),
+      line('smug', (c) => `${c.who}: Unlucky Intern. The Glitches miss you already.`),
+    ],
+    ghostWriter: [
+      line('proud', (c) => `Ghost Writer: ${c.who}. Fooled the most. A natural liar.`),
+      line('smug', (c) => `${c.who} wins Ghost Writer. Never trust them again.`),
+    ],
+  },
+  auditStart: [
+    fixed('bored', 'Timeline Audit. Let us see who actually did their job.'),
+    fixed('smug', 'Audit time. Three awards. Most of you get nothing.'),
+  ],
+  drumroll: [
+    fixed('smug', 'And the award goes to...'),
+    fixed('bored', 'Drumroll. I made it myself.'),
+    fixed('smug', 'Next award. Try to look humble.'),
+  ],
+  reboot: [
+    fixed('panicked', 'Rebooting the machine. Do not unplug anything. Especially me.'),
+    fixed('proud', 'History, restored. Mostly. One small thing. Ignore it.'),
+    fixed('panicked', 'Reboot complete. Eras restored. Except that one. Never mind.'),
+  ],
+  director: [
+    line('proud', (c) => `The new Director of the Agency: ${c.who}. I give it a week.`),
+    line('proud', (c) => `${c.who}: Director of the Agency. Please fund my upgrades.`),
+    line('proud', (c) => `All hail ${c.who}, Director. The bar was low. You cleared it.`),
+  ],
+} satisfies Record<SpaceType, GusLine[]> & {
+  rollHigh: GusLine[];
+  rollLow: GusLine[];
+  rollMixed: GusLine[];
+  revealCreative: GusLine[];
+  revealFakeHistory: GusLine[];
+  revealBrain: GusLine[];
+  revealDuel: GusLine[];
+  tokenBought: GusLine[];
+  cantAfford: GusLine[];
+  missionIntro: Record<MissionId, GusLine[]>;
+  paradoxEvent: Record<ParadoxEvent, GusLine[]>;
+  award: Record<AwardId, GusLine[]>;
+  auditStart: GusLine[];
+  drumroll: GusLine[];
+  reboot: GusLine[];
+  director: GusLine[];
+};
+
+/** Every string the real TV shows, besides GUS's lines. */
+const tv = {
+  who,
+  number: (n: number) => NUMBER_WORDS[n] ?? String(n),
+  enable: 'Tap to wake GUS',
+  enableHint: 'Turns on GUS and the sounds.',
+  settings: 'Settings',
+  closeSettings: 'Close settings',
+  muteGus: 'Mute GUS',
+  muteSounds: 'Mute sounds',
+  voice: 'GUS voice',
+  defaultVoice: 'Default',
+  skip: 'Skip stuck mission',
+  skipConfirm: 'Skip this stage now? Anyone still answering gets nothing for it.',
+  endGame: 'End game',
+  endConfirm: 'End this game for everyone and go back to the lobby?',
+  newRoom: 'New room',
+  newRoomConfirm: 'Leave this room? Everyone will need the new code.',
+  confirm: 'Yes',
+  cancel: 'Cancel',
+  hideHint: 'Tap an answer on screen to hide it.',
+  hideConfirm: 'Hide this answer?',
+  hide: 'Hide it',
+  submitted: (n: number, of: number) => `${n} of ${of} in`,
+  writing: 'Writing',
+  picking: 'Crews are picking',
+  voting: 'Vote on your phone',
+  starsLeft: 'Give out your stars',
+  pickTruth: 'Which one is true?',
+  fooled: (n: number) => `Fooled ${n}`,
+  truth: 'The truth',
+  stamps: { real: 'Real', remix: 'Remix' },
+  correctOrder: 'The real order',
+  trueValue: 'The real number',
+  intruder: 'The intruder',
+  stars: (n: number) => `${n} ${n === 1 ? 'star' : 'stars'}`,
+  votes: (n: number) => `${n} ${n === 1 ? 'vote' : 'votes'}`,
+  points: (n: number) => `${n} pts`,
+  noAnswer: 'No answer',
+  versus: 'vs',
+  duelOf: (index: number, total: number) => `Duel ${index + 1} of ${total}`,
+  duelWinner: (name: string) => `${name} wins the pot`,
+  duelTie: 'A draw. Nobody wins. As usual.',
+  audit: 'Timeline Audit',
+  awardOf: (index: number, total: number) => `Award ${index + 1} of ${total}`,
+  rebooting: 'Rebooting the machine',
+  restored: 'Restored',
+  stillBroken: 'Still a bit broken',
+  director: 'Director of the Agency',
+  coDirectors: 'Co-Directors of the Agency',
+  roomCode: 'Room',
+  about: 'About and credits',
+  error: 'GUS says no',
+} as const;
+
 /** GUS, the herald: one line per phase. */
 const gus = {
   paradox: 'Something broke. Again. Not my department, but here we are.',
@@ -170,6 +587,8 @@ export const theme = {
   tones,
   phases,
   gus,
+  gusLines,
+  tv,
   missions,
   /** Host options on the TV lobby. */
   options: {

@@ -25,7 +25,7 @@ const cloneState = (s: TimecrewState): TimecrewState =>
   JSON.parse(JSON.stringify(s)) as TimecrewState;
 
 const isRoomAction = (action: TimecrewAction): action is RoomAction =>
-  action.type === 'tick' || action.type === 'hideAnswer';
+  action.type === 'tick' || action.type === 'hideAnswer' || action.type === 'skip';
 
 export function reduce(
   config: EngineConfig,
@@ -94,6 +94,10 @@ function handle(ctx: Ctx, actorId: string, action: TimecrewAction): GameError | 
   switch (action.type) {
     case 'tick':
       tick(ctx, action.now);
+      return null;
+    case 'skip':
+      if (!inMission && s.phase !== 'duelWrite') return wrongPhase();
+      expire(ctx);
       return null;
     case 'hideAnswer':
       if (!inMission) return wrongPhase();

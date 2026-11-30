@@ -17,6 +17,7 @@ import type {
   MissionModule,
   MissionPlacement,
 } from './types.js';
+import type { CreativePublicView } from './public-views.js';
 import {
   addAnswer,
   addPick,
@@ -376,28 +377,29 @@ export function createCreativeMission({
     },
 
     publicView(s) {
-      const base = { stage: s.stage, promptText: s.promptText };
       const text = (a: CreativeAnswer) => shown(a.text, s.tone);
       switch (s.stage) {
         case 'write':
         case 'crewPick':
-          return { ...base, ...writingPublic(s) };
+          return writingPublic(s) satisfies CreativePublicView;
         case 'ballot':
         case 'stars':
           return {
-            ...base,
+            stage: s.stage,
+            promptText: s.promptText,
             groups: openGroups(s, s.stage).map((g) => ({
               id: g.id,
               kind: g.kind,
               answers: liveAnswers(s, g).map((a) => ({ id: a.id, text: text(a) })),
             })),
             done: [...s.done].sort(),
-          };
+          } satisfies CreativePublicView;
         case 'reveal':
         case 'done': {
           const results = entries(s);
           return {
-            ...base,
+            stage: s.stage,
+            promptText: s.promptText,
             groups: s.groups.map((g) => ({
               id: g.id,
               kind: g.kind,
@@ -409,7 +411,7 @@ export function createCreativeMission({
               })),
             })),
             placement: rankByScore(results),
-          };
+          } satisfies CreativePublicView;
         }
       }
     },
